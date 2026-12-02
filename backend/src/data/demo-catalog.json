@@ -96,7 +96,7 @@
    "deliveryEstimate": null,
    "availability": "in_stock",
    "seller": {
-    "name": "Electro Sur SpA (vendedor externo, demo)",
+    "name": "Electro Sur SpA",
     "type": "marketplace_seller"
    },
    "features": [
@@ -262,7 +262,7 @@
    "deliveryEstimate": null,
    "availability": "in_stock",
    "seller": {
-    "name": "Celumundo (vendedor externo, demo)",
+    "name": "Celumundo",
     "type": "marketplace_seller"
    },
    "features": [
@@ -379,7 +379,7 @@
    "deliveryEstimate": null,
    "availability": "in_stock",
    "seller": {
-    "name": "TecnoValle (vendedor externo, demo)",
+    "name": "TecnoValle",
     "type": "marketplace_seller"
    },
    "features": [
@@ -493,7 +493,7 @@
    "deliveryEstimate": null,
    "availability": "in_stock",
    "seller": {
-    "name": "Mascotienda (vendedor externo, demo)",
+    "name": "Mascotienda",
     "type": "marketplace_seller"
    },
    "features": [
@@ -662,7 +662,7 @@
    "deliveryEstimate": null,
    "availability": "in_stock",
    "seller": {
-    "name": "Ortopedia Centro (vendedor externo, demo)",
+    "name": "Ortopedia Centro",
     "type": "marketplace_seller"
    },
    "features": [
@@ -774,7 +774,7 @@
    "deliveryEstimate": null,
    "availability": "in_stock",
    "seller": {
-    "name": "Calzados del Sur (vendedor externo, demo)",
+    "name": "Calzados del Sur",
     "type": "marketplace_seller"
    },
    "features": [

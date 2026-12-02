@@ -62,12 +62,11 @@ export function MainLayout() {
   }, [load]);
 
   // Al cambiar de página (no en la carga inicial), el foco va al contenido principal.
-  const firstRender = useRef(true);
+  // Se compara con la ruta anterior para que StrictMode (efectos dobles) no robe el foco.
+  const prevPath = useRef(location.pathname);
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    if (prevPath.current === location.pathname) return;
+    prevPath.current = location.pathname;
     document.getElementById('contenido')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, [location.pathname]);
