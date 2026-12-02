@@ -27,3 +27,16 @@ export const useVitrinaCart = create<CartState>()(
     { name: 'vitrina-cart', storage: createJSONStorage(() => sessionStorage) },
   ),
 );
+
+/**
+ * Tarifa FICTICIA de la tienda de práctica: si un producto no informa despacho, VITRINA+ cobra $5.990.
+ * Es la política de esta tienda inventada (no un dato de un comercio real) y la usan
+ * tanto la pantalla del carro como el asistente, para que ambos digan el mismo total.
+ */
+export const VITRINA_DEFAULT_SHIPPING = 5990;
+
+export function vitrinaTotals(items: { product: ProductResult; qty: number }[], delivery: 'home' | 'pickup' = 'home') {
+  const subtotal = items.reduce((n, i) => n + (i.product.price ?? 0) * i.qty, 0);
+  const shipping = delivery === 'pickup' || !items.length ? 0 : Math.max(0, ...items.map((i) => i.product.shippingCost ?? VITRINA_DEFAULT_SHIPPING));
+  return { subtotal, shipping, total: subtotal + shipping, unknownPrice: items.some((i) => i.product.price === null) };
+}

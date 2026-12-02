@@ -2,6 +2,7 @@ import {
   analyzeText,
   cheapestOf,
   evidencedEaseFeatures,
+  explainDifferences,
   formatCLP,
   normalizeText,
   parseBudget,
@@ -175,7 +176,7 @@ export function respond(input: string, ctx: ConversationContext): EngineResult {
     }
 
     if (has(t, /\b(compara|comparar|comparalas|diferencia|diferencias)\b/)) {
-      return out('compare', 'Te muestro las opciones lado a lado.', [{ type: 'compare', productIds: ctx.visible.slice(0, 3).map((r) => r.product.id) }]);
+      return out('compare', `Te muestro las opciones lado a lado. ${explainDifferences(ctx.visible, 3)}`, [{ type: 'compare', productIds: ctx.visible.slice(0, 3).map((r) => r.product.id) }]);
     }
 
     if (has(t, /\b(mas opciones|otras opciones|mostrar mas|muestrame mas|ver mas|otras alternativas|mas alternativas)\b/)) {

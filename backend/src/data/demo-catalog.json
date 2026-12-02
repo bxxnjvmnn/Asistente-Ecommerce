@@ -866,6 +866,72 @@
    ],
    "keywords": [],
    "priceConditions": []
+  },
+  {
+   "id": "demo-031",
+   "title": "Smart TV 43\" Full HD",
+   "category": "electrodomesticos",
+   "merchant": "vitrina",
+   "price": 139990,
+   "originalPrice": null,
+   "brand": "Visora",
+   "model": "VI-43S2",
+   "description": "Producto ficticio de demostración (recorrido de aceptación del equipo).",
+   "shippingCost": 4990,
+   "homeDelivery": true,
+   "storePickup": true,
+   "deliveryEstimate": "Entre 3 y 5 días hábiles (ficticio)",
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Pantalla 43 pulgadas",
+    "Full HD",
+    "Smart TV",
+    "Control remoto con botones grandes"
+   ],
+   "keywords": [
+    "televisor",
+    "tele",
+    "tv",
+    "smart tv"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-032",
+   "title": "Smart TV 55\" 4K UHD",
+   "category": "electrodomesticos",
+   "merchant": "vitrina",
+   "price": 179990,
+   "originalPrice": null,
+   "brand": "Visora",
+   "model": "VI-55U4",
+   "description": "Producto ficticio de demostración (recorrido de aceptación del equipo).",
+   "shippingCost": 4990,
+   "homeDelivery": true,
+   "storePickup": true,
+   "deliveryEstimate": "Entre 3 y 5 días hábiles (ficticio)",
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Pantalla 55 pulgadas",
+    "Resolución 4K UHD",
+    "Smart TV",
+    "Control por voz"
+   ],
+   "keywords": [
+    "televisor",
+    "tele",
+    "tv",
+    "smart tv"
+   ],
+   "priceConditions": []
   }
  ]
 }

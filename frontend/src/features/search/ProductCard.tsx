@@ -85,6 +85,9 @@ export function ProductCard({ ranked, position, showReason = true }: Props) {
             {ranked.excludedReason ? <CircleAlert aria-hidden className="mt-0.5 h-5 w-5 shrink-0" /> : <ShieldCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />}
             {ranked.explanation}
           </p>
+          {ranked.notices.map((n) => (
+            <p key={n} className="mt-1 font-semibold text-warn-ink">{n}</p>
+          ))}
           {!simple && ranked.missingInfo.length > 0 && (
             <p className="mt-1 text-sm text-slate-700">Falta información: {ranked.missingInfo[0]}</p>
           )}

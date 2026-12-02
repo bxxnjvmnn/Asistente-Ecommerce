@@ -45,6 +45,8 @@ export interface RankedProduct {
   missingInfo: string[];
   /** Si no se recomienda, por qué. */
   excludedReason: string | null;
+  /** Avisos importantes que vienen del texto de la tienda (ej.: producto reacondicionado). */
+  notices: string[];
   explanation: string;
 }
 
@@ -180,6 +182,12 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
     }
 
     if (p.availability === 'out_of_stock') excludedReason ??= 'La tienda lo muestra sin stock.';
+
+    // Avisos: reacondicionado o usado según el propio título (se avisa, no se oculta).
+    const notices: string[] = [];
+    if (/\b(reacondicionad[oa]|refurbished|seminuev[oa]|usad[oa]|open ?box)\b/i.test(normalizeText(p.title))) {
+      notices.push('Según la tienda, es un producto reacondicionado o usado, no nuevo. Revisa su garantía.');
+    }
     if (p.availability === 'unknown') missingInfo.push('Disponibilidad no informada por la tienda.');
 
     const need = needScore(p, criteria.query);
@@ -198,7 +206,10 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
         ? `Esta opción podría convenirte porque ${joinEs(top)}.`
         : 'Coincide con lo que buscas, pero la tienda entrega poca información para compararla.';
 
-    return { product: p, score: Math.round(score * 1000) / 1000, breakdown, withinBudget, reasons, missingInfo, excludedReason, explanation };
+    // Lo reacondicionado no se presenta como primera opción si la persona no lo pidió.
+    if (notices.length && !/reacondicionad|usad/.test(normalizeText(criteria.query))) score *= 0.85;
+
+    return { product: p, score: Math.round(score * 1000) / 1000, breakdown, withinBudget, reasons, missingInfo, excludedReason, notices, explanation };
   });
 
   return ranked.sort((a, b) => {

@@ -5,7 +5,7 @@ import { Link, Outlet, useParams } from 'react-router';
 import { ProductImage } from '../../components/ProductImage';
 import { useApplyPreferences } from '../../hooks/useApplyPreferences';
 import { getDemoProduct } from '../../services/api';
-import { useVitrinaCart } from './cart';
+import { useVitrinaCart, vitrinaTotals } from './cart';
 
 /**
  * VITRINA+ — tienda de PRÁCTICA incluida en PAUSA para demostrar la guía sin comercios reales.
@@ -97,9 +97,7 @@ export function VitrinaCartPage() {
   const [delivery, setDelivery] = useState<'home' | 'pickup'>('home');
   const [order, setOrder] = useState<string | null>(null);
 
-  const subtotal = items.reduce((n, i) => n + (i.product.price ?? 0) * i.qty, 0);
-  const shipping = delivery === 'pickup' ? 0 : Math.max(0, ...items.map((i) => i.product.shippingCost ?? 5990));
-  const total = subtotal + shipping;
+  const { subtotal, shipping, total } = vitrinaTotals(items, delivery);
 
   if (stage === 'done' && order)
     return (
@@ -112,7 +110,13 @@ export function VitrinaCartPage() {
       </div>
     );
 
-  if (!items.length) return <p className="text-lg">Tu carro está vacío.</p>;
+  if (!items.length)
+    return (
+      <div className="space-y-3">
+        <h1 className="text-3xl font-bold">Tu carro</h1>
+        <p className="text-lg">Tu carro está vacío.</p>
+      </div>
+    );
 
   return (
     <div className="space-y-6">

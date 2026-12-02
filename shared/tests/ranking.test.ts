@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalKey, cheapestOf, dedupeProducts, extractModel, filterProducts, groupSameProduct, rankProducts, sortByPrice, type ProductResult } from '../src';
+import { canonicalKey, cheapestOf, explainDifferences, dedupeProducts, extractModel, filterProducts, groupSameProduct, rankProducts, sortByPrice, type ProductResult } from '../src';
 
 function make(over: Partial<ProductResult> & { id: string; title: string }): ProductResult {
   const base: ProductResult = {
@@ -95,5 +95,22 @@ describe('prioridad de la explicación', () => {
     const r = rankProducts([p, q], { query: 'lavadora', budgetMax: 300_000, requiredFeatures: [], preferences: { easyToUse: true } });
     const e = r.find((x) => x.product.id === 'e')!;
     expect(e.explanation).toMatch(/presupuesto y la tienda menciona botones físicos/);
+  });
+});
+
+describe('Diferencias en lenguaje sencillo (solo con datos de las tiendas)', () => {
+  it('explica precio, despacho, facilidad de uso y datos faltantes sin inventar', () => {
+    const a = make({ id: 'da', title: 'Lavadora 8 kg', price: 250_000, shippingCost: 0, features: ['Perilla y botones físicos'] });
+    const b = make({ id: 'db', title: 'Lavadora 9 kg', price: 280_000, merchant: { id: 'm2', name: 'Tienda 2', domain: 't2.cl', isMarketplace: null } });
+    const c = make({ id: 'dc', title: 'Lavadora 7 kg', price: null });
+    const r = rankProducts([a, b, c], { query: 'lavadora', budgetMax: 260_000, requiredFeatures: [], preferences: {} });
+    const pos = (id: string) => r.findIndex((x) => x.product.id === id) + 1;
+    const text = explainDifferences(r);
+    expect(text).toContain(`La opción ${pos('da')} es la más económica: $250.000, $30.000 menos que la opción ${pos('db')}`);
+    expect(text).toContain(`La opción ${pos('dc')} no informa su precio`);
+    expect(text).toContain('informa despacho gratis');
+    expect(text).toContain('botones físicos');
+    expect(text).toMatch(/supera tu presupuesto/);
+    expect(text).not.toMatch(/stock disponible|garantía/);
   });
 });
