@@ -1,0 +1,175 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-petrol: #163b50;
+  --color-petrol-green: #123c43;
+  --color-teal-dark: #0d766e;
+  --color-teal-light: #5eead4;
+  --color-cloud: #f3f4f6;
+  --color-ink: #17252c;
+  --color-ok: #15803d;
+  --color-warn: #f59e0b;
+  --color-warn-ink: #7c4a03;
+  --color-danger: #dc2626;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-readable: 'Atkinson Hyperlegible', 'Inter Variable', system-ui, sans-serif;
+}
+
+/* Escala de texto ajustable: todo el diseño usa rem. */
+:root {
+  --font-scale: 1;
+  --target-min: 3rem; /* 48 px por defecto */
+  color-scheme: light;
+}
+html {
+  font-size: calc(100% * var(--font-scale));
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  @apply bg-cloud font-sans text-ink antialiased;
+  font-size: 1.0625rem; /* 17 px base */
+  line-height: 1.6;
+}
+html.a11y-readable body {
+  font-family: var(--font-readable);
+}
+/* Modo accesible: texto ≥ 18 px y objetivos ≥ 56 px. */
+html.a11y-large-buttons {
+  --target-min: 3.5rem;
+}
+html.a11y-large-buttons body,
+html.a11y-large-text body {
+  font-size: 1.125rem;
+}
+
+@utility tap {
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
+
+/* Foco siempre visible y con alto contraste. */
+:focus-visible {
+  outline: 3px solid #0d766e;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #ffffff;
+  border-radius: 0.75rem;
+}
+
+.skip-link {
+  @apply absolute left-4 top-[-200px] z-[100] rounded-xl bg-petrol px-5 py-3 font-semibold text-white;
+}
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* Alto contraste: negro/blanco/amarillo, sin depender de matices. */
+html.a11y-contrast {
+  --color-petrol: #000000;
+  --color-petrol-green: #000000;
+  --color-teal-dark: #003a37;
+  --color-teal-light: #ffe600;
+  --color-cloud: #ffffff;
+  --color-ink: #000000;
+  --color-ok: #005a1e;
+  --color-warn: #8a5300;
+  --color-danger: #a30000;
+}
+html.a11y-contrast body {
+  background: #fff;
+}
+html.a11y-contrast .card,
+html.a11y-contrast button,
+html.a11y-contrast input,
+html.a11y-contrast textarea,
+html.a11y-contrast select {
+  border-color: #000 !important;
+  border-width: 2px;
+}
+html.a11y-contrast :focus-visible {
+  outline: 4px solid #000;
+  box-shadow: 0 0 0 8px #ffe600;
+}
+html.a11y-contrast .text-slate-500,
+html.a11y-contrast .text-slate-600 {
+  color: #000 !important;
+}
+
+/* Movimiento reducido (preferencia de PAUSA o del sistema). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html.a11y-reduce-motion *,
+html.a11y-reduce-motion *::before,
+html.a11y-reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@utility card {
+  @apply rounded-3xl border border-slate-200 bg-white shadow-sm;
+}
+
+@utility btn {
+  @apply tap inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-2.5 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-teal-dark text-white hover:bg-petrol-green;
+}
+@utility btn-secondary {
+  @apply btn border-2 border-petrol/20 bg-white text-petrol hover:border-teal-dark hover:bg-teal-light/15;
+}
+@utility btn-ghost {
+  @apply btn text-petrol hover:bg-petrol/5;
+}
+@utility btn-danger {
+  @apply btn bg-danger text-white hover:brightness-95;
+}
+@utility chip {
+  @apply tap inline-flex items-center gap-2 rounded-full border-2 border-petrol/15 bg-white px-4 py-2 text-left font-medium text-petrol hover:border-teal-dark;
+}
+@utility input {
+  @apply tap w-full rounded-2xl border-2 border-slate-300 bg-white px-4 py-3 text-ink placeholder:text-slate-500 focus:border-teal-dark;
+}
+@utility label {
+  @apply mb-1 block font-semibold text-petrol;
+}
+.sr-only-focusable:not(:focus) {
+  @apply sr-only;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(13, 118, 110, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 18px rgba(13, 118, 110, 0);
+  }
+}
+.listening {
+  animation: pulse-ring 1.2s ease-out infinite;
+}
+@keyframes flash {
+  0%,
+  100% {
+    outline-color: transparent;
+  }
+  50% {
+    outline-color: var(--color-warn);
+  }
+}
+.visual-alert {
+  outline: 4px solid transparent;
+  animation: flash 0.8s ease-in-out 3;
+}
+dialog::backdrop {
+  background: rgba(18, 60, 67, 0.55);
+}
