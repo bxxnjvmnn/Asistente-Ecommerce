@@ -1,0 +1,217 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../src/app';
+import { countProductLinks, extractListingItems, looksLikeLoginWall, pricesFromCard, splitGluedBrand } from '../src/services/normalization/listingParser';
+import { mockFetch, SECRET, testConfig } from './helpers';
+
+/*
+ * Fragmentos sintéticos (productos ficticios) que reproducen los formatos de tarjeta
+ * observados en páginas de categoría reales el 2026-12-02.
+ */
+
+// Formato A: la tarjeta completa es un enlace; la URL de la imagen trae paréntesis.
+const CARD_LINK_MD = `
+# Hervidores
+
+[- ![Imagen de producto](https://img.tienda-a.cl/unsafe/filters:quality(75)/a1.jpg)\\\\
+\\\\
+Vista Previa\\\\
+\\\\
+Ursus TrotterHervidor Eléctrico 1.7 Litros UT-Demo1\\\\
+\\\\
+25%\\\\
+\\\\
+$17.990\\\\
+\\\\
+$19.990\\\\
+\\\\
+$29.990\\\\
+\\\\
+Agregar al carro](https://www.paris.cl/hervidor-electrico-17-litros-ut-demo1-111111999.html)
+
+[- ![Imagen de producto](https://img.tienda-a.cl/unsafe/filters:quality(75)/a2.jpg)\\\\
+\\\\
+LINEHervidor Térmico 2 Litros Demo\\\\
+\\\\
+$8.990\\\\
+\\\\
+$17.990\\\\
+\\\\
+Agregar al carro](https://www.paris.cl/hervidor-termico-2-litros-demo-MKDEMO0001.html)
+
+[![MARCADEMO - Hervidor Glass 1.8L](https://media.tienda-a.cl/demo3.jpg)\\\\
+\\\\
+**MARCADEMO**\\\\
+\\\\
+**Hervidor Glass 1.8L** **Por Vendedor Demo**\\\\
+\\\\
+1. $ 24.990 \\\\
+\\\\
+2. $ 25.990 \\\\
+\\\\
+3. $ 39.990 \\\\
+\\\\
+Patrocinado](https://www.paris.cl/hervidor-glass-18l-222222999.html)
+
+[Ver más hervidores](https://www.paris.cl/linea-blanca/hervidores/)
+`;
+
+// Formato B: el enlace es solo el nombre; los precios vienen después (con etiqueta "Costaba").
+const NAME_LINK_MD = `
+# Hervidores(120)
+
+[Hervidor 2 Litros Demo Negro](https://www.lider.cl/ip/Hervidor-2-Litros-Demo-Negro/00000000000001)
+
+![Hervidor 2 Litros Demo Negro](https://i5.img-demo.cl/h1.jpeg)
+
+$18.990
+
+precio actual $18.990, Costaba $21.990
+
+$18.990/un
+
+$21.990
+
+[Cafetera Demo 12 Tazas](https://www.lider.cl/ip/Cafetera-Demo-12-Tazas/00000000000002)
+
+$29.990
+
+[Hervidor Vidrio Demo 1.7 L](https://www.lider.cl/ip/Hervidor-Vidrio-Demo-1-7-L/00000000000003)
+
+$21.990
+`;
+
+const LOGIN_MD = `¡Hola! Para continuar, ingresa a
+
+tu cuenta
+
+[Soy nuevo](https://www.mercadolibre.cl/registration) [Ya tengo cuenta](https://www.mercadolibre.com/login)`;
+
+describe('Lector de listas de tiendas', () => {
+  it('formato A: tarjeta-enlace, marca pegada, URL de imagen con paréntesis', () => {
+    const items = extractListingItems(CARD_LINK_MD, 'https://www.paris.cl/linea-blanca/hervidores/');
+    expect(items).toHaveLength(3);
+    const [a, b, c] = items;
+    expect(a.brand).toBe('Ursus Trotter');
+    expect(a.title).toBe('Hervidor Eléctrico 1.7 Litros UT-Demo1');
+    expect(a.imageUrl).toBe('https://img.tienda-a.cl/unsafe/filters:quality(75)/a1.jpg');
+    expect(b.brand).toBe('LINE');
+    expect(b.price).toBe(8990);
+    expect(b.originalPrice).toBe(17990);
+    expect(c.brand).toBe('MARCADEMO');
+    expect(c.title).toBe('Hervidor Glass 1.8L');
+    expect(c.sponsored).toBe(true);
+  });
+
+  it('tres precios sin etiqueta: el más bajo va como condición con tarjeta, nunca como precio principal', () => {
+    const [a] = extractListingItems(CARD_LINK_MD, 'https://www.paris.cl/linea-blanca/hervidores/');
+    expect(a.price).toBe(19990);
+    expect(a.originalPrice).toBe(29990);
+    expect(a.conditions).toHaveLength(1);
+    expect(a.conditions[0]).toMatchObject({ price: 17990, requiresStoreCard: true });
+  });
+
+  it('formato B: nombre enlazado y precios después; "Costaba" es precio original y "/un" se ignora', () => {
+    const items = extractListingItems(NAME_LINK_MD, 'https://www.lider.cl/browse/hervidores/123');
+    expect(items.map((i) => i.title)).toEqual(['Hervidor 2 Litros Demo Negro', 'Cafetera Demo 12 Tazas', 'Hervidor Vidrio Demo 1.7 L']);
+    expect(items[0]).toMatchObject({ price: 18990, originalPrice: 21990, conditions: [] });
+    expect(items[2].price).toBe(21990);
+  });
+
+  it('descarta tarjetas sin precio legible y enlaces a otros dominios', () => {
+    const md = `[Hervidor sin precio](https://www.lider.cl/ip/Hervidor-sin-precio/00000000000009)\n\nAgotado\n\n[Hervidor ajeno](https://otro-sitio.cl/ip/x/00000000000010)\n\n$9.990`;
+    expect(extractListingItems(md, 'https://www.lider.cl/browse/x')).toEqual([]);
+  });
+
+  it('vendedor pegado al nombre ("… Por Tienda") se separa del título', () => {
+    const md = `[![Hervidor eléctrico 2 litros](https://img.demo.cl/x.jpg)\\\\\n\\\\\nHervidor eléctrico 2 litros Por VendedorDemo\\\\\n\\\\\n$ 13.990\\\\\n\\\\\n](https://www.sodimac.cl/sodimac-cl/product/123456/hervidor)`;
+    const [item] = extractListingItems(md, 'https://www.sodimac.cl/sodimac-cl/lista/cat1/Hervidores');
+    expect(item.title).toBe('Hervidor eléctrico 2 litros');
+    expect(item.price).toBe(13990);
+    const [glued] = extractListingItems(md.replace('![Hervidor eléctrico 2 litros](https://img.demo.cl/x.jpg)', ''), 'https://www.sodimac.cl/sodimac-cl/lista/cat1/Hervidores');
+    expect(glued).toMatchObject({ title: 'Hervidor eléctrico 2 litros', sellerName: 'VendedorDemo' });
+  });
+
+  it('marca pegada: solo se separa si la dirección de la ficha lo confirma', () => {
+    expect(splitGluedBrand('NinjaHervidor 1.7 L', 'https://t.cl/hervidor-1-7-l-123.html')).toEqual({ brand: 'Ninja', title: 'Hervidor 1.7 L' });
+    expect(splitGluedBrand('Hervidor KitchenAid 1.7 L', 'https://t.cl/hervidor-kitchenaid-17-l-123.html').brand).toBeNull();
+    expect(splitGluedBrand('NinjaHervidor 1.7 L', null).brand).toBeNull();
+  });
+
+  it('precios de despacho, cuotas y por unidad no se confunden con el precio', () => {
+    expect(pricesFromCard(['$12.990', 'Despacho $3.990', '12 cuotas de $1.083', '$12.990/un'])).toEqual({ price: 12990, originalPrice: null, conditions: [] });
+  });
+
+  it('etiqueta en la línea anterior y accesorios "+$": se usa el precio etiquetado (caso real 2026-12-02)', () => {
+    const lines = ['40%', 'Internet', '$179.990', 'Normal', '$299.990', '+$24.990 puedes llevar un soundbar', '+$8.990 puedes agregar un cargador para auto'];
+    expect(pricesFromCard(lines)).toEqual({ price: 179990, originalPrice: 299990, conditions: [] });
+  });
+
+  it('cuatro o más precios sin etiqueta: la tarjeta se descarta en vez de adivinar', () => {
+    expect(pricesFromCard(['$8.990', '$24.990', '$179.990', '$299.990']).price).toBeNull();
+  });
+
+  it('reconoce una pantalla de inicio de sesión y cuenta enlaces a fichas', () => {
+    expect(looksLikeLoginWall(LOGIN_MD)).toBe(true);
+    expect(looksLikeLoginWall(NAME_LINK_MD)).toBe(false);
+    expect(countProductLinks(NAME_LINK_MD, 'https://www.lider.cl/browse/hervidores/123')).toBe(3);
+  });
+});
+
+describe('Búsqueda con listas de tiendas (respuestas controladas)', () => {
+  const WEB = [
+    { url: 'https://www.lider.cl/browse/electrohogar/hervidores/123', title: 'Hervidores en lider.cl', description: '' },
+    { url: 'https://www.paris.cl/linea-blanca/hervidores/', title: 'Hervidor | Paris.cl', description: '' },
+    { url: 'https://listado.mercadolibre.cl/hervidor', title: 'Hervidor | MercadoLibre', description: '' },
+  ];
+  function app(scrape: (url: string) => { status: number; json: unknown }, maxRetries = 0) {
+    const m = mockFetch((path, body) => (path === '/v2/search' ? { status: 200, json: { success: true, data: { web: WEB } } } : scrape(body.url)));
+    const a = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false, firecrawlMaxRetries: maxRetries }), { fetchImpl: m.fn });
+    return { app: a, calls: m.calls };
+  }
+  const page = (url: string, markdown: string) => ({ status: 200, json: { success: true, data: { markdown, metadata: { url, sourceURL: url, statusCode: 200 } } } });
+
+  it('lee cada tarjeta de la lista (solo las relevantes) y omite la tienda que pide iniciar sesión', async () => {
+    const { app: a } = app((url) => {
+      if (url.includes('lider')) return page(url, NAME_LINK_MD);
+      if (url.includes('paris')) return page(url, CARD_LINK_MD);
+      return page(url, LOGIN_MD);
+    });
+    const res = await request(a).post('/api/products/search').send({ query: 'hervidor' });
+    expect(res.status).toBe(200);
+    const titles = res.body.products.map((p: any) => p.title);
+    expect(titles).toContain('Hervidor 2 Litros Demo Negro');
+    expect(titles).toContain('Hervidor Glass 1.8L');
+    expect(titles).not.toContain('Cafetera Demo 12 Tazas'); // no es lo que se busca
+    const lider = res.body.products.find((p: any) => p.title === 'Hervidor 2 Litros Demo Negro');
+    expect(lider).toMatchObject({ price: 18990, shippingCost: null, availability: 'unknown', productUrl: 'https://www.lider.cl/ip/Hervidor-2-Litros-Demo-Negro/00000000000001' });
+    expect(lider.sourceUrl).toBe('https://www.lider.cl/browse/electrohogar/hervidores/123');
+    const meli = res.body.sources.find((s: any) => s.url.includes('mercadolibre'));
+    expect(meli).toMatchObject({ status: 'skipped' });
+    expect(meli.reason).toMatch(/iniciar sesión/);
+    expect(res.body.incomplete).toBe(false);
+  });
+
+  it('una lista sin tarjetas legibles no se convierte en un producto con "el primer precio"', async () => {
+    const md = '# Hervidores\n\n[A](https://www.lider.cl/ip/a/00000000000001) [B](https://www.lider.cl/ip/b/00000000000002) [C](https://www.lider.cl/ip/c/00000000000003)\n\nDesde $9.990';
+    const { app: a } = app((url) => page(url, url.includes('lider') ? md : LOGIN_MD));
+    const res = await request(a).post('/api/products/search').send({ query: 'hervidor' });
+    expect(res.body.products.filter((p: any) => p.merchant.domain === 'lider.cl')).toEqual([]);
+  });
+
+  it('recuerda la tienda que pidió iniciar sesión y no vuelve a gastar una extracción en ella', async () => {
+    const { app: a, calls } = app((url) => (url.includes('mercadolibre') ? page(url, LOGIN_MD) : page(url, NAME_LINK_MD)));
+    await request(a).post('/api/products/search').send({ query: 'hervidor' });
+    const res2 = await request(a).post('/api/products/search').send({ query: 'hervidor eléctrico' });
+    const meliScrapes = calls.filter((c) => c.path === '/v2/scrape' && c.body.url.includes('mercadolibre'));
+    expect(meliScrapes).toHaveLength(1);
+    expect(res2.body.sources.find((s: any) => s.url.includes('mercadolibre')).status).toBe('skipped');
+  });
+
+  it('una extracción que agota el tiempo no se reintenta (no duplica la espera)', async () => {
+    const { app: a, calls } = app(() => ({ status: 408, json: { success: false, error: 'Request timed out' } }), 1);
+    await request(a).post('/api/products/search').send({ query: 'hervidor' });
+    const scrapes = calls.filter((c) => c.path === '/v2/scrape').map((c) => c.body.url);
+    expect(scrapes).toHaveLength(new Set(scrapes).size);
+  });
+});

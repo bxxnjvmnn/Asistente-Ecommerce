@@ -142,12 +142,17 @@ export class FirecrawlClient {
     return Boolean(this.opts.apiKey);
   }
 
-  private async post(path: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+  /**
+   * @param retryOnTimeout si es false, un tiempo agotado no se reintenta (una página lenta no debe
+   *   duplicar la espera de toda la búsqueda; las demás tiendas siguen).
+   */
+  private async post(path: string, body: unknown, signal?: AbortSignal, retryOnTimeout = true): Promise<unknown> {
     if (!this.opts.apiKey) throw new FirecrawlError('not_configured', 'FIRECRAWL_API_KEY no está configurada');
     let attempt = 0;
     for (;;) {
       if (signal?.aborted) throw new FirecrawlError('aborted', 'Búsqueda cancelada');
-      const timeout = AbortSignal.timeout(this.opts.timeoutMs);
+      // Margen para que Firecrawl alcance a responder su propio 408 antes de cortar la conexión.
+      const timeout = AbortSignal.timeout(this.opts.timeoutMs + Math.min(5000, Math.round(this.opts.timeoutMs * 0.2)));
       const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
       try {
         const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
@@ -166,7 +171,7 @@ export class FirecrawlClient {
         else if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError'))
           fe = new FirecrawlError('timeout', 'Firecrawl no respondió a tiempo');
         else fe = new FirecrawlError('upstream', `No se pudo contactar a Firecrawl: ${(err as Error)?.message ?? 'error'}`);
-        if (fe.retryable && attempt < this.opts.maxRetries) {
+        if (fe.retryable && (retryOnTimeout || fe.code !== 'timeout') && attempt < this.opts.maxRetries) {
           attempt++;
           await new Promise((r) => setTimeout(r, 600 * attempt));
           continue;
@@ -207,11 +212,11 @@ export class FirecrawlClient {
     });
     let json: unknown;
     try {
-      json = await this.post('/v2/scrape', body(opts.productFormat ? ['markdown', 'product'] : ['markdown']), signal);
+      json = await this.post('/v2/scrape', body(opts.productFormat ? ['markdown', 'product'] : ['markdown']), signal, false);
     } catch (err) {
       // Si la cuenta o la versión de la API no acepta el formato "product", reintentamos solo con markdown.
       if (opts.productFormat && err instanceof FirecrawlError && err.code === 'bad_request') {
-        json = await this.post('/v2/scrape', body(['markdown']), signal);
+        json = await this.post('/v2/scrape', body(['markdown']), signal, false);
       } else throw err;
     }
     const parsed = ScrapeResponseSchema.safeParse(json);

@@ -1,6 +1,7 @@
 import { findMerchantByHost, merchantNameFromHost, registrableDomain, tokenize } from '@pausa/shared';
 import { checkPublicHttpUrl } from '../../security/urlSafety';
 import type { FirecrawlWebResult } from '../firecrawl/client';
+import { PRODUCT_PATH } from '../normalization/listingParser';
 
 /** Sitios que no venden productos (enciclopedias, redes, noticias, videos, foros). */
 const NON_COMMERCE = [
@@ -10,16 +11,13 @@ const NON_COMMERCE = [
   'quora.com', 'amazon.com', 'aliexpress.com', 'temu.com', 'shein.com', 'google.com', 'gob.cl', 'medium.com',
 ];
 
-/** Rutas típicas de fichas de producto en comercios chilenos (heurística, no garantía). */
-const PRODUCT_PATH = [
-  /\/product\//i, /\/producto\//i, /\/productos\/[^/]+$/i, /\/p\/[^/]+/i, /\/articulo\//i,
-  /\/MLC-?\d+/i, /-\d{6,}p\/?$/i, /-\d{5,}(\.html)?$/i, /\/\d{6,}(\/|$)/, /\.html$/i, /\/dp\//i, /\/item\//i,
-];
+/** Páginas de categoría o listado de una tienda: sirven, porque PAUSA lee cada tarjeta de producto. */
 const LISTING_PATH = [
   /\/search/i, /\/buscar/i, /\/busqueda/i, /[?&](q|ntt|query|search)=/i, /\/category\//i, /\/categoria/i,
-  /\/c\/[^/]+\/?$/i, /\/lista/i, /\/blog/i, /\/noticias?\//i, /\/tienda\/?$/i, /\/ofertas\/?$/i, /\/marcas?\//i,
-  /\/collections?\/[^/]+\/?$/i, /\/(comparativa|ranking|mejores|guia|review)/i,
+  /\/c\/[^/]+\/?$/i, /\/lista/i, /\/browse\//i, /\/collections?\/[^/]+\/?$/i, /\/tienda\/?$/i, /\/ofertas\/?$/i, /\/marcas?\//i,
 ];
+/** Artículos y comparativas: no venden, se descartan. */
+const ARTICLE_PATH = [/\/blogs?\//i, /\/noticias?\//i, /\/(comparativa|ranking|mejores|guia|review)/i];
 
 export interface ScoredCandidate {
   url: string;
@@ -53,9 +51,13 @@ export function scoreCandidate(r: FirecrawlWebResult, term: string): ScoredCandi
     score += 3;
     reasons.push('ruta de ficha de producto');
   }
-  if (LISTING_PATH.some((re) => re.test(path))) {
-    score -= 4;
-    reasons.push('parece listado, buscador o artículo');
+  if (ARTICLE_PATH.some((re) => re.test(path))) {
+    score -= 6;
+    reasons.push('parece artículo o comparativa');
+  } else if (LISTING_PATH.some((re) => re.test(path))) {
+    // Un listado vale menos que una ficha, pero de él se leen varios productos con su precio.
+    score -= 0.5;
+    reasons.push('lista de productos');
   }
   if (url.pathname === '/' || url.pathname === '') score -= 5;
   if (url.protocol === 'https:') score += 0.5;

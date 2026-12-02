@@ -1,6 +1,7 @@
 import { dedupeProducts, type ProductResult, type SearchRequest, type SearchSource, type SearchWarning } from '@pausa/shared';
 import { mapLimit } from '../cache/memoryCache';
-import { normalizeScrapedProduct } from '../normalization/normalizeProduct';
+import { countProductLinks, extractListingItems, listingRelevance, looksLikeLoginWall } from '../normalization/listingParser';
+import { normalizeScrapedProduct, productFromListingItem } from '../normalization/normalizeProduct';
 import { buildSearchQuery } from '../search/queryBuilder';
 import { selectForScrape } from '../search/resultFilter';
 import { SearchError, type ProductSearchProvider, type ProviderContext, type ProviderResult } from '../search/providers';
@@ -11,7 +12,11 @@ export interface FirecrawlProviderOptions {
   scrapeLimit: number;
   scrapeConcurrency: number;
   useProductFormat: boolean;
+  /** Máximo de productos que se toman de una misma página de lista. */
+  listingItemsPerPage?: number;
 }
+
+type PageOutcome = { kind: 'product' | 'listing'; products: ProductResult[] } | { kind: 'login' } | { kind: 'empty' };
 
 const ERROR_MESSAGES: Record<string, { status: number; message: string }> = {
   not_configured: { status: 503, message: 'La búsqueda real no está configurada (falta la API Key de Firecrawl).' },
@@ -23,11 +28,16 @@ const ERROR_MESSAGES: Record<string, { status: number; message: string }> = {
 };
 
 /**
- * Flujo: consulta → Firecrawl Search → filtrar/priorizar fichas → Firecrawl Scrape (limitado,
- * con concurrencia acotada) → normalizar y validar → eliminar duplicados.
+ * Flujo: consulta → Firecrawl Search → filtrar/priorizar páginas de tiendas → Firecrawl Scrape (limitado,
+ * con concurrencia acotada) → ficha: normalizar · lista: leer cada tarjeta · inicio de sesión: omitir
+ * → validar → eliminar duplicados.
  */
+/** Tiempo que se recuerda que un sitio pidió iniciar sesión (no se vuelve a gastar una extracción en él). */
+const LOGIN_WALL_MEMORY_MS = 60 * 60 * 1000;
+
 export class FirecrawlProvider implements ProductSearchProvider {
   readonly mode = 'firecrawl' as const;
+  private readonly loginWalls = new Map<string, number>();
 
   constructor(
     private readonly client: FirecrawlClient,
@@ -51,8 +61,27 @@ export class FirecrawlProvider implements ProductSearchProvider {
       throw err;
     }
 
-    const { selected, skipped } = selectForScrape(web, term, this.opts.scrapeLimit);
-    for (const s of skipped.slice(0, 10)) sources.push({ url: s.url, merchantName: s.merchantName, status: 'skipped', reason: s.score < 2 ? 'No parece una ficha de producto' : 'Límite de fichas por búsqueda' });
+    const now = Date.now();
+    const walled = (u: string) => {
+      const until = this.loginWalls.get(new URL(u).hostname);
+      return until !== undefined && until > now;
+    };
+    for (const r of web) {
+      try {
+        if (walled(r.url)) sources.push({ url: r.url, merchantName: new URL(r.url).hostname.replace(/^www\./, ''), status: 'skipped', reason: 'Esta página pidió iniciar sesión hace poco. PAUSA no inicia sesión por ti.' });
+      } catch {
+        /* URL inválida: la descarta el filtro */
+      }
+    }
+    const open = web.filter((r) => {
+      try {
+        return !walled(r.url);
+      } catch {
+        return true;
+      }
+    });
+    const { selected, skipped } = selectForScrape(open, term, this.opts.scrapeLimit);
+    for (const s of skipped.slice(0, 10)) sources.push({ url: s.url, merchantName: s.merchantName, status: 'skipped', reason: s.score < 2 ? 'No parece una página de productos' : 'Límite de páginas por búsqueda' });
     if (selected.length === 0) {
       warnings.push({ code: 'no_product_pages', message: 'No encontramos fichas de producto claras para esta búsqueda. Prueba con otras palabras.' });
       return { products: [], sources, warnings, incomplete: false, builtQuery: query };
@@ -64,32 +93,65 @@ export class FirecrawlProvider implements ProductSearchProvider {
     let failures = 0;
     let announced = false;
 
+    const accept = (p: ProductResult): boolean => {
+      // carga progresiva: se envía apenas se valida
+      if (!dedupeProducts([...products, p]).includes(p)) return false;
+      products.push(p);
+      ctx.emit.product(p);
+      if (!announced) {
+        announced = true;
+        ctx.emit.status('found', 'Ya encontré algunas opciones');
+      }
+      return true;
+    };
+    const perPage = this.opts.listingItemsPerPage ?? 6;
+
     const results = await mapLimit(
       selected,
       this.opts.scrapeConcurrency,
-      async (c) => {
+      async (c): Promise<PageOutcome> => {
         const data = await this.client.scrape(c.url, { productFormat: this.opts.useProductFormat }, ctx.signal);
-        const p = normalizeScrapedProduct(data, c, fetchedAt);
-        if (p) {
-          // carga progresiva: se envía apenas se valida
-          if (!dedupeProducts([...products, p]).includes(p)) return null;
-          products.push(p);
-          ctx.emit.product(p);
-          if (!announced) {
-            announced = true;
-            ctx.emit.status('found', 'Ya encontré algunas opciones');
-          }
+        const md = data.markdown ?? '';
+        const pageUrl = data.metadata?.url ?? data.metadata?.sourceURL ?? c.url;
+        // La tienda pide iniciar sesión: PAUSA no inicia sesión ni intenta evitarlo.
+        if (looksLikeLoginWall(md)) {
+          this.loginWalls.set(new URL(c.url).hostname, Date.now() + LOGIN_WALL_MEMORY_MS);
+          return { kind: 'login' };
         }
-        return p;
+
+        // Página de lista (categoría o resultados): cada tarjeta trae su propio nombre, precio y enlace.
+        if (countProductLinks(md, pageUrl) >= 3) {
+          const items = extractListingItems(md, pageUrl)
+            .map((item, i) => ({ item, i, rel: listingRelevance(item.title, term) }))
+            .filter((x) => x.rel >= 0.5)
+            .sort((a, b) => b.rel - a.rel || Number(a.item.sponsored) - Number(b.item.sponsored) || a.i - b.i);
+          const out: ProductResult[] = [];
+          for (const { item } of items) {
+            if (out.length >= perPage) break;
+            const p = productFromListingItem(item, c, pageUrl, fetchedAt);
+            if (p && accept(p)) out.push(p);
+          }
+          // Nunca se toma "el primer precio" de una lista como si fuera el de un producto.
+          return out.length ? { kind: 'listing', products: out } : { kind: 'empty' };
+        }
+
+        const p = normalizeScrapedProduct(data, c, fetchedAt);
+        return p && accept(p) ? { kind: 'product', products: [p] } : { kind: 'empty' };
       },
       ctx.signal,
     );
 
     results.forEach((r, i) => {
       const c = selected[i];
-      if (r.status === 'fulfilled' && r.value) sources.push({ url: c.url, merchantName: c.merchantName, status: 'ok', reason: null });
-      else if (r.status === 'fulfilled') sources.push({ url: c.url, merchantName: c.merchantName, status: 'failed', reason: 'No se pudieron leer datos de producto válidos' });
-      else {
+      if (r.status === 'fulfilled') {
+        const v = r.value;
+        if (v.kind === 'product') sources.push({ url: c.url, merchantName: c.merchantName, status: 'ok', reason: null });
+        else if (v.kind === 'listing')
+          sources.push({ url: c.url, merchantName: c.merchantName, status: 'ok', reason: `Lista de la tienda: ${v.products.length} ${v.products.length === 1 ? 'producto' : 'productos'}` });
+        else if (v.kind === 'login')
+          sources.push({ url: c.url, merchantName: c.merchantName, status: 'skipped', reason: 'La tienda pide iniciar sesión para ver esta página. PAUSA no inicia sesión por ti.' });
+        else sources.push({ url: c.url, merchantName: c.merchantName, status: 'failed', reason: 'No se pudieron leer datos de producto válidos' });
+      } else {
         failures++;
         const code = r.reason instanceof FirecrawlError ? r.reason.code : 'error';
         sources.push({ url: c.url, merchantName: c.merchantName, status: 'failed', reason: code === 'timeout' ? 'Tiempo de espera agotado' : 'No se pudo extraer la página' });

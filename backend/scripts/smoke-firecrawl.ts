@@ -1,5 +1,5 @@
 /**
- * Prueba manual con Firecrawl REAL. Consume créditos (≈ 2 por búsqueda + 1 por ficha).
+ * Prueba manual con Firecrawl REAL. Consume créditos (≈ 2 por búsqueda + 1 por página extraída; hasta 5 páginas).
  * Uso: npm run smoke:firecrawl -w backend -- "lavadora fácil de usar"
  */
 import { loadConfig } from '../src/config';
@@ -18,7 +18,10 @@ const provider = new FirecrawlProvider(client, { searchLimit: config.searchLimit
 const started = Date.now();
 const result = await provider.search(
   { query },
-  { emit: { status: (_s, m) => console.log(`· ${m}`), product: (p) => console.log(`  + ${p.merchant.name}: ${p.title} — ${p.price ?? 'sin precio'}`) } },
+  { emit: { status: (_s, m) => console.log(`· ${m}`), product: (p) =>
+      console.log(
+        `  + ${p.merchant.name}: ${p.title} — ${p.price ?? 'sin precio'}${p.originalPrice ? ` (antes ${p.originalPrice})` : ''}${p.priceConditions.length ? ` [condición: ${p.priceConditions.map((c) => c.price ?? '?').join(', ')}]` : ''}${p.seller.name ? ` · vende ${p.seller.name}` : ''}\n      ${p.productUrl}`,
+      ) } },
 );
 console.log(`\nConsulta enviada: ${result.builtQuery}`);
 console.log(`Productos válidos: ${result.products.length} · incompleta: ${result.incomplete} · ${Date.now() - started} ms`);

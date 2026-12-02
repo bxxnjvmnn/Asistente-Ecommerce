@@ -31,10 +31,11 @@ describe('Búsqueda con Firecrawl (respuestas controladas)', () => {
     const res = await request(app).post('/api/products/search').send({ query: 'Necesito una lavadora fácil de usar', budgetMax: 300000 });
     expect(res.status).toBe(200);
     expect(res.body.mode).toBe('firecrawl');
-    // descarta Wikipedia, listado de búsqueda, IP privada y URL duplicada
+    // descarta Wikipedia, IP privada y URL duplicada; la lista de resultados de la tienda sí se lee
     const scraped = calls.filter((c) => c.path === '/v2/scrape').map((c) => c.body.url);
-    expect(scraped).toHaveLength(3);
-    expect(scraped.some((u: string) => u.includes('wikipedia') || u.includes('192.168') || u.includes('search?'))).toBe(false);
+    expect(scraped).toHaveLength(4);
+    expect(scraped.some((u: string) => u.includes('wikipedia') || u.includes('192.168'))).toBe(false);
+    expect(scraped.filter((u: string) => u.includes('product/1111111'))).toHaveLength(1);
     expect(calls[0].auth).toBe(`Bearer ${SECRET}`);
     expect(calls[0].body.country).toBe('CL');
 

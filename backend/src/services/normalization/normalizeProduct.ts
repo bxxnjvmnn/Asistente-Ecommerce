@@ -14,6 +14,7 @@ import { firstString, toPlainText } from '../../security/sanitize';
 import { safeUrlOrNull } from '../../security/urlSafety';
 import { FirecrawlProductSchema, type FirecrawlScrapeData } from '../firecrawl/client';
 import type { ScoredCandidate } from '../search/resultFilter';
+import type { ListingItem } from './listingParser';
 
 /**
  * Convierte la respuesta de Firecrawl en un ProductResult validado.
@@ -222,6 +223,57 @@ export function normalizeScrapedProduct(data: FirecrawlScrapeData, candidate: Sc
   // Solo características de accesibilidad respaldadas por el texto de la ficha.
   draft.accessibilityFeatures = evidencedEaseFeatures(draft);
 
+  const parsed = ProductResultSchema.safeParse(draft);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Producto leído desde la lista de una tienda (página de categoría o resultados).
+ * Solo trae lo que la tarjeta muestra: nombre, precio, enlace e imagen. Despacho,
+ * disponibilidad y vendedor quedan en null/unknown salvo que la tarjeta los diga.
+ */
+export function productFromListingItem(item: ListingItem, candidate: ScoredCandidate, pageUrl: string, fetchedAt: string): ProductResult | null {
+  const host = new URL(item.url).hostname;
+  const known = findMerchantByHost(host);
+  let sellerType: SellerType = 'unknown';
+  if (item.sellerName && known && item.sellerName.toLowerCase().includes(known.name.toLowerCase())) sellerType = 'retailer';
+  else if (item.sellerName && known?.isMarketplace) sellerType = 'marketplace_seller';
+
+  const draft: ProductResult = {
+    id: `fc_${createHash('sha1').update(item.url).digest('hex').slice(0, 16)}`,
+    title: item.title,
+    brand: item.brand,
+    model: extractModel(item.title),
+    canonicalKey: '',
+    priceHistory: [{ price: item.price, observedAt: fetchedAt, sourceType: 'firecrawl' }],
+    category: detectCategory(item.title),
+    description: null,
+    price: item.price,
+    originalPrice: item.originalPrice,
+    currency: 'CLP',
+    merchant: {
+      id: known?.id ?? candidate.merchantId,
+      name: known?.name ?? candidate.merchantName,
+      domain: host.replace(/^www\./, ''),
+      isMarketplace: known?.isMarketplace ?? null,
+    },
+    seller: { name: item.sellerName, type: sellerType },
+    productUrl: item.url,
+    imageUrl: item.imageUrl,
+    availability: 'unknown',
+    shippingCost: null,
+    deliveryEstimate: null,
+    homeDelivery: null,
+    storePickup: null,
+    features: [],
+    accessibilityFeatures: [],
+    sourceUrl: safeUrlOrNull(pageUrl),
+    fetchedAt,
+    priceConditions: item.conditions.slice(0, 10),
+    sourceType: 'firecrawl',
+    sponsored: item.sponsored,
+  };
+  draft.canonicalKey = canonicalKey(draft);
   const parsed = ProductResultSchema.safeParse(draft);
   return parsed.success ? parsed.data : null;
 }
