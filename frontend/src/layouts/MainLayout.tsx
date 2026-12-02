@@ -82,8 +82,9 @@ export function MainLayout() {
       <AlertBanner />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <NavLink to="/" className="rounded-xl" aria-label="PAUSA AI, ir al inicio">
+          <NavLink to="/" className="rounded-xl">
             <Logo />
+            <span className="sr-only"> (ir al inicio)</span>
           </NavLink>
           <nav aria-label="Principal">
             <ul className="flex flex-wrap gap-1">

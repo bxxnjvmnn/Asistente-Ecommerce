@@ -1,0 +1,111 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+/*
+ * Comprobaciones automáticas de accesibilidad (axe-core + pruebas de comportamiento).
+ * Detectan una parte de los problemas: NO reemplazan una auditoría WCAG ni pruebas con
+ * lectores de pantalla y personas usuarias.
+ */
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+async function axe(page: Page, label: string) {
+  const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const serious = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  const detail = serious.map((v) => `${v.id} (${v.impact}): ${v.nodes.length} elementos · ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`).join('\n');
+  const minor = r.violations.filter((v) => !serious.includes(v));
+  // Las de menor impacto se informan (no fallan la prueba) para revisarlas a mano.
+  if (minor.length) console.log(`[axe] ${label}: ${minor.map((v) => `${v.id} (${v.impact}, ${v.nodes.length})`).join(', ')}`);
+  expect(serious, `${label}\n${detail}`).toEqual([]);
+}
+
+async function searchDemo(page: Page) {
+  await page.goto('/');
+  await page.getByLabel('Escribe lo que necesitas').fill('Necesito una lavadora hasta 300 mil');
+  await page.getByLabel('Escribe lo que necesitas').press('Enter');
+  await expect(page.getByRole('heading', { name: 'Alternativas recomendadas' })).toBeVisible();
+}
+
+test.describe('Accesibilidad', () => {
+  for (const variant of ['estándar', 'alto contraste y texto muy grande'] as const) {
+    test(`sin infracciones graves de axe-core (${variant})`, async ({ page }) => {
+      if (variant !== 'estándar') {
+        await page.addInitScript(() => {
+          localStorage.setItem('pausa-preferences', JSON.stringify({ state: { fontScale: 1.5, highContrast: true, largeButtons: true, profileChosen: true }, version: 0 }));
+        });
+      }
+      await page.goto('/');
+      await axe(page, `inicio (${variant})`);
+      await searchDemo(page);
+      await axe(page, `resultados (${variant})`);
+      await page.locator('article').first().getByRole('button', { name: 'Comprar con ayuda de PAUSA' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await axe(page, `diálogo comprar con ayuda (${variant})`);
+      await page.keyboard.press('Escape');
+      for (const path of ['/explorar', '/comparar', '/comprar-seguro', '/accesibilidad', '/guia', '/vitrina/carro', '/vitrina/p/demo-001']) {
+        await page.goto(path);
+        await expect(page.locator('h1').first()).toBeVisible();
+        await axe(page, `${path} (${variant})`);
+      }
+    });
+  }
+
+  test('las adaptaciones cambian realmente la interfaz', async ({ page }) => {
+    await page.goto('/accesibilidad');
+    const size = () => page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('main p') ?? document.body).fontSize));
+    const before = await size();
+    await page.getByRole('button', { name: 'Muy grande', exact: true }).click();
+    expect(await size()).toBeGreaterThanOrEqual(before * 1.4);
+    const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const bgBefore = await bg();
+    await page.getByRole('switch', { name: /Alto contraste/ }).or(page.getByRole('checkbox', { name: /Alto contraste/ })).first().click();
+    await expect(page.locator('html')).toHaveClass(/a11y-contrast/);
+    expect(await bg()).not.toBe(bgBefore);
+    // Persisten al recargar (LocalStorage, solo preferencias de uso).
+    await page.reload();
+    await expect(page.locator('html')).toHaveClass(/a11y-contrast/);
+    expect(await size()).toBeGreaterThanOrEqual(before * 1.4);
+  });
+
+  test('todo el recorrido funciona solo con teclado', async ({ page }) => {
+    await page.goto('/');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Saltar al contenido' })).toBeFocused();
+    await page.getByLabel('Escribe lo que necesitas').focus();
+    await page.keyboard.type('Necesito una lavadora hasta 300 mil');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Alternativas recomendadas' })).toBeVisible();
+    const buy = page.locator('article').first().getByRole('button', { name: 'Comprar con ayuda de PAUSA' });
+    await buy.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Comprar con ayuda de PAUSA' });
+    await expect(dialog).toBeVisible();
+    // El foco queda dentro del diálogo y vuelve al botón al cerrarlo.
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press('Tab');
+      expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+    }
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(buy).toBeFocused();
+    // Foco visible: el elemento enfocado tiene contorno.
+    const outline = await buy.evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(outline).not.toBe('none');
+  });
+
+  test('sin reconocimiento de voz: alternativa escrita completa y respuestas en texto', async ({ page }) => {
+    await page.addInitScript(() => {
+      // Simula un navegador sin Web Speech API.
+      Object.defineProperty(window, 'SpeechRecognition', { value: undefined, configurable: true });
+      Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined, configurable: true });
+    });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Búsqueda por voz no disponible en este navegador' })).toBeDisabled();
+    await page.getByLabel('Escribe lo que necesitas').fill('Necesito una lavadora hasta 300 mil');
+    await page.getByLabel('Escribe lo que necesitas').press('Enter');
+    // Todo lo que PAUSA dice queda escrito en la conversación (transcripción).
+    await expect(page.getByRole('log').getByText(/Encontré \d+ opciones/)).toBeVisible();
+    // Hay una región para lectores de pantalla con los anuncios.
+    await expect(page.locator('[aria-live="polite"]').first()).toBeAttached();
+  });
+});

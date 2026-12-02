@@ -46,6 +46,23 @@ export function Dialog({ open, onClose, title, description, children, size = 'md
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
+      onKeyDown={(e) => {
+        // El foco circula dentro del diálogo (Chrome lo dejaría salir a la barra del navegador).
+        if (e.key !== 'Tab' || !ref.current) return;
+        const items = Array.from(
+          ref.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'),
+        ).filter((el) => el.offsetParent !== null);
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
       className={`m-auto w-[calc(100%-1.5rem)] ${size === 'lg' ? 'max-w-3xl' : 'max-w-xl'} rounded-3xl bg-white p-0 text-ink shadow-2xl`}
     >
       {open && (
