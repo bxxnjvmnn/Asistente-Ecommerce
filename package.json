@@ -13,9 +13,11 @@
     "build": "npm run build -w frontend",
     "test": "npm run test -w shared && npm run test -w backend && npm run test -w frontend",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w backend && npm run typecheck -w frontend",
-    "check:secrets": "node scripts/check-secrets.mjs"
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "concurrently": "^10.1.0"
   },
   "engines": {
