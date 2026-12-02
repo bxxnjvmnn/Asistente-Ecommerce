@@ -1,1 +1,1 @@
-# vitrina-pausa-ai
+# Asistente por voz E-commerce
