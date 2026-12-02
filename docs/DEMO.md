@@ -50,7 +50,7 @@ npm run dev
 ### 5. Comprar con ayuda (90 s)
 
 1. Decir o escribir **"Quiero la primera"** → la tarjeta queda marcada como "Elegida".
-2. Presionar **"Comprar con ayuda de PAUSA"**.
+2. Presionar **"Comprar con ayuda de PAUSA"**. Mostrar el recuadro **"Antes de abrir la tienda"**: dominio que debe verse en la barra de direcciones y recomendaciones para comprar seguro.
 3. **Paso 1: "Activar mi asistente"** → se abre la ventana flotante de PAUSA (Document Picture-in-Picture).
 4. **Paso 2: "Abrir {tienda}"** → en modo demostración todos los productos ficticios abren **VITRINA+**, la tienda de práctica, en otra pestaña. La guía queda encima.
 5. Avanzar con la guía:
@@ -92,13 +92,24 @@ PAUSA_SHOTS=$PWD/capturas-demo npm run test:e2e
 
 Genera capturas del inicio, los resultados, el diálogo de compra, el resumen en VITRINA+ y la guía. La carpeta `capturas-demo/` está en `.gitignore`.
 
+## Recorrido alternativo del equipo (VITRINA+, televisor)
+
+Coincide con el recorrido de aceptación de `01_PROYECTO.md` (datos ficticios):
+
+1. Escribir o decir **"Quiero comprar un televisor por menos de 200 mil pesos"**.
+2. Entre las opciones aparecen **Smart TV 43" Full HD — $139.990** y **Smart TV 55" 4K UHD — $179.990** (VITRINA+, despacho $4.990).
+3. Decir **"Compáralas"** → PAUSA explica las diferencias en lenguaje sencillo y abre el comparador.
+4. Comprar con ayuda el de 55" → en VITRINA+: agregar al carro, despacho a domicilio → **Total $184.980**.
+
 ## Búsqueda real opcional
 
 Solo si hay API Key y créditos, y después de probarla antes de la presentación:
 
 1. En `backend/.env`: `FIRECRAWL_API_KEY=…` y `DEMO_MODE=false`. Reiniciar `npm run dev`.
 2. Buscar algo concreto, por ejemplo **"hervidor eléctrico hasta 30 lucas"**. Una búsqueda nueva tarda entre 10 y 50 segundos.
-3. Explicar que los resultados llegan de a poco, que cada uno enlaza a la tienda real y que los datos que la tienda no informa se muestran como tales.
-4. Cada búsqueda consume ≈7 créditos; repetir la misma consulta dentro de 10 minutos sale de la caché.
+3. Explicar que los resultados llegan de a poco, con el estado real de cada tienda ("Sodimac: 6 productos · Hites: revisando…"), que cada uno enlaza a la tienda real y que los datos que la tienda no informa se muestran como tales.
+4. En "Comprar con ayuda", presionar **"Confirmar precio en la ficha de la tienda"** (1 crédito): PAUSA compara el precio de la lista con el de la ficha. En las pruebas, una lista de Lider estaba desactualizada y la confirmación lo detectó.
+5. **No usar vestuario** en la demostración: con Firecrawl real no da resultados útiles.
+6. Cada búsqueda consume ≈7 créditos; repetir la misma consulta dentro de 10 minutos sale de la caché.
 
-La integración real se probó el 2026-12-02 con "hervidor eléctrico" y "Necesito una lavadora fácil de usar" (ver [FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Aun así depende de la red, de los créditos y de las páginas de las tiendas ese día: probar la misma consulta 10–30 minutos antes de presentar y mantener el modo demostración como guion principal.
+La integración real se probó el 2026-12-02 con 8 consultas (televisores, celulares, microondas, detergente, hervidor, lavadora) y una verificación de 18 fichas (ver [FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Aun así depende de la red, de los créditos y de las páginas de las tiendas ese día: probar la misma consulta 10–30 minutos antes de presentar y mantener el modo demostración como guion principal.

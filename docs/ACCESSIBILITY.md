@@ -84,11 +84,17 @@ El motor es de reglas (no un modelo de lenguaje). Entiende, entre otras cosas:
 | Nombres accesibles, roles y diálogos de los componentes principales | Testing Library (consultas por rol) | Pasa |
 | Micrófono deshabilitado con alternativa escrita si no hay reconocimiento | Testing Library | Pasa |
 | Paso sensible apaga el micrófono | Testing Library | Pasa |
+| **axe-core** (reglas WCAG 2.0/2.1/2.2 A y AA) en inicio, resultados, diálogo "Comprar con ayuda", exploración, comparación, comprar seguro, accesibilidad, guía y VITRINA+ (carro y ficha), **en vista estándar y con alto contraste + texto muy grande** | `e2e/accesibilidad.spec.ts` (Playwright + @axe-core/playwright) | Pasa, sin infracciones de ninguna gravedad (2026-12-02). Antes de corregir encontró 2 problemas reales: el enlace del logo tenía un nombre accesible que no incluía su texto visible, y el carro vacío de VITRINA+ no tenía título principal. |
+| Las adaptaciones cambian la interfaz de verdad: "Muy grande" aumenta el texto ≥ 1,4×, alto contraste cambia los colores, y ambos se mantienen al recargar | Playwright | Pasa |
+| Recorrido completo con teclado: enlace de salto, búsqueda, abrir "Comprar con ayuda", el foco **queda dentro del diálogo** al tabular, Escape lo cierra y el foco vuelve al botón, foco visible | Playwright | Pasa, tras corregir: Chrome dejaba salir el foco del diálogo hacia la barra del navegador |
+| Navegador sin reconocimiento de voz: botón de micrófono deshabilitado con nombre que lo explica, búsqueda escrita completa, respuestas de PAUSA escritas en la conversación (transcripción), región `aria-live` presente | Playwright | Pasa |
+| Estado de la búsqueda: texto real por tienda ("Revisé 3 de 5 páginas de tiendas. Llevo 12 productos"), en región `aria-live="polite"`; la voz avisa los primeros resultados solo si la persona activó la lectura en voz alta | Revisión de código y prueba real con Firecrawl | Implementado; sin prueba con lector de pantalla |
 
 ## 6. Pendiente (no realizado)
 
 - Pruebas con **NVDA** (Windows), **VoiceOver** (macOS/iOS) y **TalkBack** (Android).
-- Análisis automático con axe o Lighthouse y revisión manual de contraste de cada combinación.
+- Revisión manual de contraste de cada combinación (axe solo revisa lo que está en pantalla en cada prueba; no cubre estados como el foco sobre cada botón ni todas las alertas).
+- axe-core detecta alrededor de un tercio de los problemas de accesibilidad: que pase **no** significa que la interfaz sea accesible.
 - Ampliación del sistema al 200–400 % y modo de alto contraste de Windows.
 - Control por voz del sistema (Voice Control, Voice Access).
 - **Pruebas con personas mayores y personas con discapacidad** (ver [MEDICION_IMPACTO.md](MEDICION_IMPACTO.md)).

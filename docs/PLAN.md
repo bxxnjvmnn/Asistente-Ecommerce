@@ -66,28 +66,35 @@ Stack: React 19, TypeScript, Vite, Tailwind 4, Lucide, React Router, Zustand · 
 | --- | --- | --- |
 | 0 | Estructura monorepo, configuración, `.env.example`, `.gitignore`, revisión de credenciales | Hecha |
 | 1 | `shared`: modelo de datos, intérprete de consultas en español chileno ("200 lucas", "un millón y medio"), recomendación, deduplicación, Protect | Hecha |
-| 2 | Backend: Firecrawl v2, normalización, caché, límites, SSRF, modo demostración, streaming, guías, Protect | Hecha (Firecrawl real probado con 2 consultas, ver abajo) |
+| 2 | Backend: Firecrawl v2, normalización, caché, límites, SSRF, modo demostración, streaming, guías, Protect | Hecha (Firecrawl real: 8 consultas, 18 fichas verificadas) |
 | 3 | Frontend: modo asistido, conversación, exploración, comparador, voz, accesibilidad | Hecha |
 | 4 | Guía flotante (PiP + alternativas), guías por comercio, VITRINA+ | Hecha (PiP real sin probar con ventana visible) |
 | 5 | PAUSA Protect en la interfaz: analizador, lecciones, escenarios | Hecha |
 | 6 | Pruebas e2e con Playwright, revisión visual, correcciones | Hecha |
 | 7 | Documentación | Hecha |
+| 8 | Confiabilidad de datos: verificación de fichas, precios por unidad, categorías sin producto, confirmar precio en la ficha | Hecha (2026-12-02) |
+| 9 | Estado real por tienda en la búsqueda progresiva; resultados parciales conservados | Hecha |
+| 10 | Mismo producto entre tiendas con identificadores verificables; avisos de reacondicionados; diferencias en lenguaje sencillo | Hecha |
+| 11 | Contrato de herramientas para el asistente de voz (ElevenLabs) y revisión del destino antes de abrir una tienda | Hecha; agente real sin probar |
+| 12 | Accesibilidad automática con axe-core, foco dentro de los diálogos, adaptaciones comprobadas | Hecha; sin lectores de pantalla ni auditoría |
 
 ## 5. Bloqueos y pendientes
 
-1. **Firecrawl real**: probado el 2026-12-02 con 2 consultas. La primera prueba mostró que Search devuelve sobre todo páginas de categoría; se agregó un lector de listas determinista (`listingParser.ts`) que toma cada producto con su propio precio y enlace. Falta comparar una muestra de precios con la tienda en un navegador, probar más categorías y ejercitar fichas individuales ([FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)).
-2. **Guías de Ripley y Paris**: Ripley respondió 403 al acceso automático y Paris carga sus productos con JavaScript. Ambas usan la guía general hasta una revisión manual.
-3. **Ficha de producto y carrito de Falabella**: solo se verificó la página pública de resultados.
-4. **PiP real**: probar en Chrome con ventana visible (las pruebas automáticas usan la alternativa).
-5. **Accesibilidad**: pruebas con lectores de pantalla y auditoría WCAG pendientes.
-6. **Cancelación en el backend**: detener las extracciones cuando se cierra la conexión está implementado, pero sin prueba automática.
-7. **Tamaño del bundle**: ~572 KB de JavaScript sin dividir. Conviene separar por ruta (VITRINA+, Comprar seguro, Exploración).
+1. **Firecrawl real**: 8 consultas de 6 categorías y 18 fichas verificadas ([FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Corregidos: precios por litro/kilo/unidad, marcas pegadas, un modelo mal leído, categorías mostradas como producto. Abiertos: **vestuario** no da resultados útiles; la lista de una tienda puede estar desactualizada (mitigado con "Confirmar precio en la ficha"); precios con tarjeta sin revisión manual en navegador.
+2. **Integración del equipo**: no existe `develop`; `origin/main` solo tiene la planificación. Un conflicto previsto en `README.md`. El agente de ElevenLabs no se ha probado con el contrato ([INTEGRACION.md](INTEGRACION.md)).
+3. **Guías de Ripley y Paris**: Ripley respondió 403 al acceso automático y Paris carga sus productos con JavaScript. Ambas usan la guía general hasta una revisión manual.
+4. **Ficha de producto y carrito de Falabella**: solo se verificó la página pública de resultados.
+5. **PiP real**: probar en Chrome con ventana visible (las pruebas automáticas usan la alternativa).
+6. **Accesibilidad**: axe-core sin infracciones en 10 pantallas (estándar y alto contraste); pruebas con lectores de pantalla y auditoría WCAG pendientes.
+7. **Cancelación en el backend**: detener las extracciones cuando se cierra la conexión está implementado, pero sin prueba automática.
+8. **Tamaño del bundle**: ~604 KB de JavaScript sin dividir. Conviene separar por ruta (VITRINA+, Comprar seguro, Exploración).
 
 ## 6. Próximos pasos sugeridos
 
-1. Probar Firecrawl real con 5–10 búsquedas de otras categorías y revisar una muestra de precios en la tienda real.
-2. Revisión manual (con navegador, sin iniciar sesión) de las fichas y carritos de Falabella, Ripley y Paris para completar sus guías.
-3. Sesiones de prueba con personas usuarias según [MEDICION_IMPACTO.md](MEDICION_IMPACTO.md).
-4. Conversaciones con comercios para obtener catálogos autorizados (nuevo `ProductSearchProvider`).
-5. Persistir `priceHistory` en una base de datos cuando exista un caso de uso validado.
-6. Evaluar voces de mejor calidad (por ejemplo ElevenLabs) solo después de validar el flujo con la voz del navegador.
+1. Ensayar con el equipo el recorrido conjunto (TV de 55" en VITRINA+) y conectar el agente de ElevenLabs con `usePausaTools()`.
+2. Vestuario: probar consultas que lleguen a listas de grandes tiendas; revisar a mano los precios con tarjeta.
+3. Revisión manual (con navegador, sin iniciar sesión) de las fichas y carritos de Falabella, Ripley y Paris para completar sus guías.
+4. Sesiones de prueba con personas usuarias según [MEDICION_IMPACTO.md](MEDICION_IMPACTO.md).
+5. Conversaciones con comercios para obtener catálogos autorizados (nuevo `ProductSearchProvider`).
+6. Persistir `priceHistory` en una base de datos cuando exista un caso de uso validado.
+7. Configurar la retención mínima en ElevenLabs y revisar los términos de Firecrawl antes de cualquier uso con personas reales.

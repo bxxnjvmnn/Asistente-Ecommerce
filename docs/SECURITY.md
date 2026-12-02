@@ -25,12 +25,14 @@
 | Encabezados | `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` |
 | Tamaño de solicitudes | JSON de 16 KB como máximo |
 | Validación | Todas las entradas con Zod (consulta de 2–200 caracteres, mensajes de hasta 2000, URLs de hasta 2048, identificador de guía `^[a-z0-9-]{1,40}$`) |
-| Límites por IP | 120 solicitudes/min a la API; 12 búsquedas reales/min (las de demostración no cuentan) |
+| Límites por IP | 120 solicitudes/min a la API; 12 búsquedas reales/min (las de demostración no cuentan); 24 confirmaciones de precio/min |
 | Errores | Mensajes en lenguaje claro, sin trazas ni detalles internos |
 
 ### No es un proxy
 
-El backend **no descarga URLs que envíe la persona**. Las únicas llamadas salientes van a la API de Firecrawl, con una consulta construida por PAUSA. `POST /api/protect/analyze` analiza un enlace como texto, sin visitarlo (hay una prueba que lo verifica con una dirección interna).
+El backend **no descarga URLs arbitrarias**. Las únicas llamadas salientes van a la API de Firecrawl. `POST /api/protect/analyze` analiza un enlace como texto, sin visitarlo (hay una prueba que lo verifica con una dirección interna).
+
+`POST /api/products/verify-price` (confirmar el precio en la ficha) sí pide a Firecrawl una URL, pero solo si cumple **todo** esto: `https`, dominio de un comercio del registro (`shared/src/merchants.ts`), ruta de ficha de producto, y pasa la validación SSRF de abajo. Del resultado se leen solo precios y disponibilidad de los datos estructurados; el HTML nunca vuelve al navegador. Hay pruebas que rechazan un comercio desconocido, una ruta que no es ficha, `http` y una IP interna sin llamar a Firecrawl.
 
 ### Protección SSRF en las URLs que llegan de Firecrawl
 
@@ -64,6 +66,17 @@ Las imágenes además deben usar HTTPS.
 - No hay cuentas, cookies de seguimiento ni analítica.
 - **Nunca se envían cookies ni sesiones de la persona a Firecrawl**: Firecrawl solo recibe la consulta y URLs públicas.
 - El micrófono se apaga en los pasos de inicio de sesión y pago.
+- PAUSA no pide ni recibe datos de pago, contraseñas, PIN, códigos SMS, RUT ni credenciales de comercios. Las herramientas del asistente no tienen ninguna acción de pago.
+
+### Retención de datos de los proveedores (revisado el 2026-12-02)
+
+| Proveedor | Qué recibe de PAUSA | Retención | Qué falta |
+| --- | --- | --- | --- |
+| Firecrawl | Consultas de productos y URLs públicas de tiendas. Nunca datos de la persona. | La "retención cero" es una opción de su plan Enterprise, activada por solicitud. Con el plan actual puede conservar URLs y resultados según sus términos. | Revisar sus términos y DPA antes de un uso real. |
+| ElevenLabs (módulo del otro integrante; **no instalado en esta rama**) | Voz y texto de la conversación, y lo que devuelvan las herramientas. | Cada agente tiene en su configuración de privacidad un periodo de retención de conversaciones y una opción para **no guardar el audio**. El "Zero Retention Mode" es solo para clientes Enterprise. | Al crear el agente: retención mínima, audio sin guardar, y avisar a la persona que la voz se procesa en ElevenLabs. Confirmar qué permite el plan del equipo. |
+| Navegador (Web Speech API) | Audio del micrófono, solo mientras se presiona el botón. | Depende del fabricante del navegador (Chrome puede procesarlo en servidores de Google). | Se informa en la pantalla de inicio y en ACCESSIBILITY.md. |
+
+Fuentes: [Firecrawl, Zero Data Retention](https://www.firecrawl.dev/blog/zero-data-retention) · [ElevenLabs, retención en Agents](https://elevenlabs.io/docs/eleven-agents/customization/privacy/retention) · [ElevenLabs, Zero Retention Mode](https://elevenlabs.io/docs/eleven-api/resources/zero-retention-mode). Son documentos de los proveedores, leídos a través de un buscador; verificar las condiciones vigentes en sus paneles antes de publicar.
 - El reconocimiento de voz lo hace el navegador; algunos navegadores procesan el audio en servidores del fabricante. Esto se informa en [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
 ## 5. PAUSA Protect
@@ -104,6 +117,17 @@ Mensajes (WhatsApp, SMS, correo) y enlaces que la persona pega o dicta. El anál
 - 8 lecciones breves que aparecen en el momento en que sirven (qué es un carrito, cómo funcionan los despachos, qué es un vendedor externo, cómo revisar el precio final, qué es una oferta exclusiva con tarjeta, cómo identificar una solicitud sospechosa, por qué no compartir códigos, por qué usar medios de pago oficiales).
 - 3 escenarios de práctica en "Comprar seguro" (`/comprar-seguro`).
 
+### Antes de abrir una tienda
+
+El diálogo "Comprar con ayuda" revisa el destino (`shared/src/protect/destination.ts`) antes de ofrecer el botón "Abrir tienda":
+
+- **Dominio oficial del comercio** que se eligió: muestra el dominio que debe verse en la barra de direcciones ("falabella.com").
+- **Otro comercio** distinto del indicado, **sin https**, o **comercio que PAUSA no conoce** (sin acusar fraude): advertencia; para continuar hay que presionar "Leí la advertencia y quiero continuar".
+- **Dominio que imita una marca**, enlace con "@" que esconde el destino o enlace inválido: PAUSA **no ofrece abrirlo** y sugiere escribir la dirección de la tienda.
+- Siempre: recomendaciones básicas (pagar solo en la página de pago de la tienda, no transferir a cuentas personales, PAUSA nunca pide contraseñas, PIN ni códigos SMS, desconfiar de la urgencia).
+
+No certifica a la tienda ni al vendedor, y lo dice.
+
 ### Límites
 
 - Las reglas detectan patrones conocidos; un fraude nuevo o bien redactado puede no activarlas.
@@ -119,7 +143,7 @@ Mensajes (WhatsApp, SMS, correo) y enlaces que la persona pega o dicta. El anál
 
 ## 7. Pruebas de seguridad
 
-`backend/tests/security.test.ts` y `shared/tests/protect.test.ts`: URLs públicas aceptadas, IPs y hosts internos rechazados, limpieza de HTML y caracteres de control, mensaje de pago externo, Protect no descarga URLs, validación y longitud de entradas, CORS para orígenes no autorizados, dominios parecidos, mensajes legítimos sin falsas alarmas.
+`backend/tests/security.test.ts`, `backend/tests/listing.test.ts` (confirmar precio sin funcionar como proxy) y `shared/tests/protect.test.ts` (incluye la revisión del destino): URLs públicas aceptadas, IPs y hosts internos rechazados, limpieza de HTML y caracteres de control, mensaje de pago externo, Protect no descarga URLs, validación y longitud de entradas, CORS para orígenes no autorizados, dominios parecidos, mensajes legítimos sin falsas alarmas.
 
 ## 8. Reportar un problema
 
