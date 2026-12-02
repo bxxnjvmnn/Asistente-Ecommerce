@@ -20,7 +20,7 @@ Integrantes del equipo: _(completar)_.
 
 Criterios aplicados durante el desarrollo con IA:
 
-- No se afirma que algo funciona si no se probó. Las pruebas pendientes se indican explícitamente (Firecrawl real, ventana flotante real, lectores de pantalla, auditoría WCAG, pruebas con personas usuarias).
+- No se afirma que algo funciona si no se probó. Las pruebas pendientes se indican explícitamente (ventana flotante real, lectores de pantalla, auditoría WCAG, pruebas con personas usuarias). Firecrawl real se probó con 2 consultas; sus límites están en [FIRECRAWL.md](FIRECRAWL.md).
 - No se inventaron datos de comercios: las etiquetas de botones se marcan como verificadas solo si se observaron en una página pública, con fecha y fuente.
 - No se inventaron cifras de impacto (ver [MEDICION_IMPACTO.md](MEDICION_IMPACTO.md)).
 - Los productos y tiendas del modo demostración son ficticios y están marcados como tales.

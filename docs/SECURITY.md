@@ -114,7 +114,7 @@ Mensajes (WhatsApp, SMS, correo) y enlaces que la persona pega o dicta. El anál
 
 - No inicia sesión en tiendas, no completa formularios, no paga.
 - No usa extensiones del navegador ni lee páginas de la tienda que la persona tiene abiertas.
-- No rastrea masivamente sitios ni evade bloqueos.
+- No rastrea masivamente sitios ni evade bloqueos. Si una tienda pide iniciar sesión para ver una página, PAUSA la omite, lo informa y no vuelve a intentarlo durante una hora.
 - No está desplegado públicamente.
 
 ## 7. Pruebas de seguridad

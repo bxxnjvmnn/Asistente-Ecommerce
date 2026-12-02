@@ -97,8 +97,8 @@ Genera capturas del inicio, los resultados, el diálogo de compra, el resumen en
 Solo si hay API Key y créditos, y después de probarla antes de la presentación:
 
 1. En `backend/.env`: `FIRECRAWL_API_KEY=…` y `DEMO_MODE=false`. Reiniciar `npm run dev`.
-2. Buscar algo concreto, por ejemplo **"hervidor eléctrico hasta 30 lucas"**.
+2. Buscar algo concreto, por ejemplo **"hervidor eléctrico hasta 30 lucas"**. Una búsqueda nueva tarda entre 10 y 50 segundos.
 3. Explicar que los resultados llegan de a poco, que cada uno enlaza a la tienda real y que los datos que la tienda no informa se muestran como tales.
 4. Cada búsqueda consume ≈7 créditos; repetir la misma consulta dentro de 10 minutos sale de la caché.
 
-Advertencia: la integración real **no se ha probado** todavía con una API Key (ver [FIRECRAWL.md](FIRECRAWL.md)). No incluirla en el guion principal hasta probarla.
+La integración real se probó el 2026-12-02 con "hervidor eléctrico" y "Necesito una lavadora fácil de usar" (ver [FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Aun así depende de la red, de los créditos y de las páginas de las tiendas ese día: probar la misma consulta 10–30 minutos antes de presentar y mantener el modo demostración como guion principal.

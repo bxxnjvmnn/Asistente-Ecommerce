@@ -66,7 +66,7 @@ Stack: React 19, TypeScript, Vite, Tailwind 4, Lucide, React Router, Zustand · 
 | --- | --- | --- |
 | 0 | Estructura monorepo, configuración, `.env.example`, `.gitignore`, revisión de credenciales | Hecha |
 | 1 | `shared`: modelo de datos, intérprete de consultas en español chileno ("200 lucas", "un millón y medio"), recomendación, deduplicación, Protect | Hecha |
-| 2 | Backend: Firecrawl v2, normalización, caché, límites, SSRF, modo demostración, streaming, guías, Protect | Hecha (Firecrawl real sin probar, ver abajo) |
+| 2 | Backend: Firecrawl v2, normalización, caché, límites, SSRF, modo demostración, streaming, guías, Protect | Hecha (Firecrawl real probado con 2 consultas, ver abajo) |
 | 3 | Frontend: modo asistido, conversación, exploración, comparador, voz, accesibilidad | Hecha |
 | 4 | Guía flotante (PiP + alternativas), guías por comercio, VITRINA+ | Hecha (PiP real sin probar con ventana visible) |
 | 5 | PAUSA Protect en la interfaz: analizador, lecciones, escenarios | Hecha |
@@ -75,7 +75,7 @@ Stack: React 19, TypeScript, Vite, Tailwind 4, Lucide, React Router, Zustand · 
 
 ## 5. Bloqueos y pendientes
 
-1. **Firecrawl real**: no se contó con una API Key durante el desarrollo. Todo el flujo está probado con respuestas simuladas (clave faltante, 401, 402, 408, tiempo agotado, resultados incompletos, precio faltante, duplicados, caché). Falta una ejecución real con `npm run smoke:firecrawl -w backend`. La extracción de precios desde markdown puede necesitar ajustes al ver páginas reales.
+1. **Firecrawl real**: probado el 2026-12-02 con 2 consultas. La primera prueba mostró que Search devuelve sobre todo páginas de categoría; se agregó un lector de listas determinista (`listingParser.ts`) que toma cada producto con su propio precio y enlace. Falta comparar una muestra de precios con la tienda en un navegador, probar más categorías y ejercitar fichas individuales ([FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)).
 2. **Guías de Ripley y Paris**: Ripley respondió 403 al acceso automático y Paris carga sus productos con JavaScript. Ambas usan la guía general hasta una revisión manual.
 3. **Ficha de producto y carrito de Falabella**: solo se verificó la página pública de resultados.
 4. **PiP real**: probar en Chrome con ventana visible (las pruebas automáticas usan la alternativa).
@@ -85,7 +85,7 @@ Stack: React 19, TypeScript, Vite, Tailwind 4, Lucide, React Router, Zustand · 
 
 ## 6. Próximos pasos sugeridos
 
-1. Probar Firecrawl real con 5–10 búsquedas típicas y ajustar la normalización.
+1. Probar Firecrawl real con 5–10 búsquedas de otras categorías y revisar una muestra de precios en la tienda real.
 2. Revisión manual (con navegador, sin iniciar sesión) de las fichas y carritos de Falabella, Ripley y Paris para completar sus guías.
 3. Sesiones de prueba con personas usuarias según [MEDICION_IMPACTO.md](MEDICION_IMPACTO.md).
 4. Conversaciones con comercios para obtener catálogos autorizados (nuevo `ProductSearchProvider`).

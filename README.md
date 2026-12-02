@@ -101,14 +101,15 @@ scripts/    Revisión de credenciales.
 | Suite | Resultado |
 | --- | --- |
 | shared (Vitest) | 44 pruebas, todas pasan |
-| backend (Vitest + Supertest) | 46 pruebas, todas pasan (Firecrawl simulado) |
+| backend (Vitest + Supertest) | 60 pruebas, todas pasan (Firecrawl simulado) |
+| Firecrawl real (`smoke:firecrawl` y API) | 2 consultas reales: 24 y 30 productos de 4–5 tiendas. Detalle y límites en [docs/FIRECRAWL.md](docs/FIRECRAWL.md#6-pruebas-reales-2026-12-02) |
 | frontend (Vitest + Testing Library) | 45 pruebas, todas pasan |
 | e2e (Playwright, Chrome de escritorio + vista celular) | 7 pruebas, todas pasan en modo demostración |
 | `typecheck`, `build`, `check:secrets` | Sin errores |
 
 **Pendiente de prueba real** (no se afirma que funcione hasta probarlo):
 
-- Búsqueda contra **Firecrawl real**: todo el flujo está implementado y probado con respuestas simuladas, pero no se ha ejecutado con una API Key. Usa `npm run smoke:firecrawl -w backend`.
+- Búsqueda contra **Firecrawl real**: funciona con las consultas probadas, pero falta comparar una muestra de precios con la tienda abierta en un navegador y probar más categorías (ver [docs/FIRECRAWL.md](docs/FIRECRAWL.md)).
 - **Document Picture-in-Picture** en Chrome con ventana visible: las pruebas automáticas cubren la alternativa (panel dentro de PAUSA).
 - Lectores de pantalla (NVDA, VoiceOver, TalkBack) y una **auditoría WCAG** formal: no se han hecho. PAUSA no declara cumplimiento WCAG.
 - Pruebas con personas mayores y personas con discapacidad: ver [docs/MEDICION_IMPACTO.md](docs/MEDICION_IMPACTO.md).
