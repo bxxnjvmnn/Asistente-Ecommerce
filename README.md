@@ -1,0 +1,1 @@
+# vitrina-pausa-ai
