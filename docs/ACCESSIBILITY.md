@@ -1,0 +1,95 @@
+# PAUSA Access y PAUSA Voice — Accesibilidad
+
+> PAUSA se diseñó siguiendo criterios de WCAG 2.2, pero **no ha pasado una auditoría de accesibilidad** ni pruebas con lectores de pantalla. No declaramos cumplimiento de WCAG.
+
+## 1. Perfiles combinables
+
+Al entrar, PAUSA pregunta "¿Cómo prefieres utilizar PAUSA?". Los perfiles se pueden combinar y luego ajustar uno por uno en **Accesibilidad** (`/accesibilidad`).
+
+| Perfil | Qué activa |
+| --- | --- |
+| Ver con mayor facilidad | Texto 125 %, alto contraste, botones grandes, lectura en voz alta, fuente legible |
+| Comprender mejor las instrucciones | Lenguaje sencillo, una instrucción a la vez, menos opciones, repetir instrucciones, ejemplos breves |
+| Utilizar sin escuchar | Transcripciones, alertas visuales, sin lectura en voz alta |
+| Utilizar sin escribir demasiado | Búsqueda por voz, botones de respuesta rápida, atajos de teclado |
+| Recibir acompañamiento paso a paso | Pasos en orden, progreso, confirmaciones, opción de volver |
+
+Las preferencias se guardan solo en el navegador (`localStorage`) y se borran con **"Borrar todo lo guardado"**.
+
+## 2. Qué hace cada ajuste
+
+| Ajuste | Efecto real en la interfaz |
+| --- | --- |
+| Tamaño de texto (Normal / Grande / Muy grande) | Escala todo el sitio a 100 %, 125 % o 150 % (todo el diseño está en `rem`) |
+| Alto contraste | Negro, blanco y amarillo; bordes de 2 px; foco de 4 px con halo amarillo |
+| Fuente legible | Atkinson Hyperlegible |
+| Botones grandes | Objetivos táctiles de 56 px (48 px por defecto) |
+| Menos movimiento | Elimina animaciones y transiciones (también respeta `prefers-reduced-motion` del sistema) |
+| Lectura en voz alta | PAUSA lee sus respuestas y los productos |
+| Velocidad y voz | Velocidad de lectura y elección de voz en español |
+| Lenguaje sencillo | Respuestas y explicaciones más cortas |
+| Menos opciones | 2 recomendaciones en vez de 3 |
+| Una instrucción a la vez / repetir / paso a paso / confirmaciones | Comportamiento de la guía de compra |
+| Ejemplos breves | Ejemplos en las lecciones de seguridad |
+| Transcripciones | Conversación escrita visible |
+| Alertas visuales | Destello en pantalla además del anuncio, para advertencias y resultados |
+| Búsqueda por voz | Muestra el botón de micrófono |
+| Botones de respuesta rápida | Sugerencias como "¿Cuál es más económica?" |
+| Atajos de teclado | `/` buscador · `Alt+1…5` secciones · `Esc` cierra diálogos |
+
+## 3. Bases que aplican siempre
+
+- Texto base de 17 px, interlineado 1.6, botones de al menos 48 × 48 px.
+- **Foco siempre visible** (contorno de 3 px + halo blanco).
+- **Enlace "Saltar al contenido"** como primer elemento enfocable; al cambiar de página el foco va al contenido principal.
+- Estructura semántica: `header`, `nav`, `main`, `footer`, un `h1` por página, listas reales.
+- Diálogos nativos (`<dialog>`) con foco atrapado y retorno al botón que los abrió.
+- La conversación es un `role="log"`; los estados de búsqueda y los anuncios usan regiones `aria-live` (corteses) y alertas para riesgos.
+- Ningún dato se comunica solo por color: los niveles de riesgo y la verificación siempre tienen texto.
+- Íconos decorativos con `aria-hidden`; botones con nombre accesible.
+- Idioma de la página `es-CL`.
+- Los precios se leen de forma natural ("189 mil 990 pesos" en vez de "$189.990").
+- Sin límites de tiempo ni carruseles automáticos.
+- Diseño adaptable a celular (sin desplazamiento horizontal: verificado con Playwright en un Pixel 7 emulado).
+
+## 4. PAUSA Voice
+
+Usa la **Web Speech API del navegador**, sin servicios externos de voz (ElevenLabs no está instalado).
+
+- **Dictado:** `SpeechRecognition` / `webkitSpeechRecognition` con `lang = 'es-CL'`. Funciona mejor en Chrome y Edge de escritorio. Algunos navegadores envían el audio a los servidores del fabricante para reconocerlo; PAUSA no lo guarda.
+- **Lectura:** `speechSynthesis`, eligiendo primero una voz `es-CL`, luego otras voces latinoamericanas y luego cualquier español.
+- Mientras PAUSA habla, el micrófono se detiene para no escucharse a sí misma.
+- **El micrófono se apaga automáticamente** en los pasos de inicio de sesión y pago, y en las situaciones sensibles de la guía.
+- Si el navegador no tiene reconocimiento de voz, el botón aparece deshabilitado con una explicación y se puede escribir.
+- Mensajes claros para permisos denegados, silencio, falta de red o idioma no soportado.
+- Botón "Repetir" para volver a escuchar la última respuesta.
+- PAUSA no guarda grabaciones ni conversaciones.
+
+### Lo que entiende la conversación
+
+El motor es de reglas (no un modelo de lenguaje). Entiende, entre otras cosas:
+
+- "Busco una lavadora fácil de usar", "un hervidor con apagado automático".
+- Presupuestos en español chileno: "200 lucas", "doscientos mil", "un millón y medio", "$150.000", "300k".
+- Con resultados: "¿cuál es más económica?", "¿cuál es más fácil de usar?", "¿la primera tiene wifi?", "quiero la segunda", "compáralas", "léeme las opciones", "mostrar más alternativas", "y si tengo 400 lucas".
+- Durante la guía: "ya lo hice", "siguiente", "volver", "repite", "no encuentro el botón", "me aparece otra cosa".
+
+## 5. Pruebas realizadas
+
+| Prueba | Herramienta | Resultado |
+| --- | --- | --- |
+| Navegación por teclado: enlace de salto, foco visible, Tab hasta el buscador | Playwright (Chrome) | Pasa |
+| Alto contraste y texto grande se aplican | Playwright (Chrome) | Pasa |
+| Sin desplazamiento horizontal en celular | Playwright (Pixel 7 emulado) | Pasa |
+| Nombres accesibles, roles y diálogos de los componentes principales | Testing Library (consultas por rol) | Pasa |
+| Micrófono deshabilitado con alternativa escrita si no hay reconocimiento | Testing Library | Pasa |
+| Paso sensible apaga el micrófono | Testing Library | Pasa |
+
+## 6. Pendiente (no realizado)
+
+- Pruebas con **NVDA** (Windows), **VoiceOver** (macOS/iOS) y **TalkBack** (Android).
+- Análisis automático con axe o Lighthouse y revisión manual de contraste de cada combinación.
+- Ampliación del sistema al 200–400 % y modo de alto contraste de Windows.
+- Control por voz del sistema (Voice Control, Voice Access).
+- **Pruebas con personas mayores y personas con discapacidad** (ver [MEDICION_IMPACTO.md](MEDICION_IMPACTO.md)).
+- Auditoría WCAG 2.2 por especialistas.
