@@ -1,0 +1,51 @@
+{
+ "retailerId": "falabella",
+ "retailerName": "Falabella",
+ "allowedDomains": [
+  "falabella.com",
+  "falabella.cl"
+ ],
+ "lastReviewedAt": "2026-12-02",
+ "reviewedLayout": "Página pública de resultados de búsqueda (HTML servido a un lector automático, no navegador renderizado). La ficha de producto y el checkout no se revisaron.",
+ "sourceUrls": [
+  "https://www.falabella.com/falabella-cl/search?Ntt=lavadora"
+ ],
+ "limitations": [
+  "Solo se revisó la página pública de resultados. Las etiquetas de la ficha de producto, el carrito y el pago no se verificaron.",
+  "No se inició sesión ni se realizó ninguna compra para construir esta guía.",
+  "El diseño puede cambiar sin aviso."
+ ],
+ "stepOverrides": {
+  "review_product": {
+   "helpInstruction": "En los resultados públicos de Falabella, bajo la marca aparece una línea “Por …” que indica quién vende el producto (por ejemplo “Por Samsung”). Revisa ese dato también en la ficha.",
+   "buttonLabels": [
+    "Por …"
+   ],
+   "verificationStatus": "verified_public",
+   "sourceUrl": "https://www.falabella.com/falabella-cl/search?Ntt=lavadora",
+   "alternativePaths": [
+    "Si el resultado dice “Patrocinado”, es un anuncio pagado: compáralo con otras alternativas.",
+    "Si el precio es distinto al que viste en PAUSA, confía en el de la tienda: los precios cambian."
+   ]
+  },
+  "add_to_cart": {
+   "instruction": "Busca el botón “Agregar al Carro” y presiónalo una vez.",
+   "buttonLabels": [
+    "Agregar al Carro"
+   ],
+   "verificationStatus": "verified_public",
+   "sourceUrl": "https://www.falabella.com/falabella-cl/search?Ntt=lavadora",
+   "helpInstruction": "En los resultados públicos de Falabella el botón se llama “Agregar al Carro”. En la ficha del producto suele estar cerca del precio; si no lo ves, desliza hacia abajo. Si te pide elegir una opción (color, talla), elígela primero."
+  },
+  "delivery": {
+   "buttonLabels": [
+    "Envío a domicilio",
+    "Retiro en un punto"
+   ],
+   "verificationStatus": "verified_public",
+   "sourceUrl": "https://www.falabella.com/falabella-cl/search?Ntt=lavadora",
+   "instruction": "Elige entre “Envío a domicilio” (te lo llevan) o “Retiro en un punto” (vas a buscarlo). Revisa la dirección y la fecha estimada.",
+   "helpInstruction": "Estas dos opciones aparecen como filtros públicos en Falabella. Los nombres exactos dentro del proceso de compra no fueron verificados y podrían ser distintos."
+  }
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "retailerId": "paris",
+ "retailerName": "Paris",
+ "allowedDomains": [
+  "paris.cl"
+ ],
+ "lastReviewedAt": null,
+ "reviewedLayout": null,
+ "sourceUrls": [],
+ "limitations": [
+  "Revisión pendiente: el 2026-12-02 la página pública de resultados respondió, pero los productos no estaban en el contenido leído (posiblemente se cargan con JavaScript). No se verificó ninguna etiqueta.",
+  "Mientras tanto se usan las instrucciones generales, sin afirmar nombres de botones propios de Paris."
+ ],
+ "stepOverrides": {}
+}

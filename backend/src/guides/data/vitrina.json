@@ -1,0 +1,73 @@
+{
+ "retailerId": "vitrina",
+ "retailerName": "VITRINA+ (tienda de práctica)",
+ "allowedDomains": [],
+ "lastReviewedAt": "2026-12-02",
+ "reviewedLayout": "Tienda de práctica incluida en PAUSA (escritorio y celular).",
+ "sourceUrls": [
+  "/vitrina"
+ ],
+ "limitations": [
+  "Es una tienda ficticia para practicar y para la demostración. No vende productos reales y no cobra dinero."
+ ],
+ "stepOverrides": {
+  "review_product": {
+   "verificationStatus": "verified_public",
+   "buttonLabels": [
+    "Vendido por"
+   ],
+   "helpInstruction": "En VITRINA+ el precio está junto a la foto y, debajo, la línea “Vendido por” indica quién vende."
+  },
+  "add_to_cart": {
+   "verificationStatus": "verified_public",
+   "instruction": "Presiona el botón verde “Agregar al carro”.",
+   "buttonLabels": [
+    "Agregar al carro"
+   ],
+   "helpInstruction": "El botón “Agregar al carro” está debajo del precio, a la derecha de la foto (o debajo de la foto en celulares)."
+  },
+  "review_cart": {
+   "verificationStatus": "verified_public",
+   "buttonLabels": [
+    "Ver carro"
+   ],
+   "instruction": "Presiona “Ver carro” arriba a la derecha y revisa el producto y la cantidad.",
+   "helpInstruction": "“Ver carro” está en la barra superior de VITRINA+, con un ícono de carro."
+  },
+  "login": {
+   "verificationStatus": "verified_public",
+   "buttonLabels": [
+    "Continuar como invitado"
+   ],
+   "instruction": "En la tienda de práctica puedes elegir “Continuar como invitado”. No necesitas cuenta.",
+   "helpInstruction": "Dentro del carro, presiona “Continuar como invitado”."
+  },
+  "delivery": {
+   "verificationStatus": "verified_public",
+   "buttonLabels": [
+    "Despacho a domicilio",
+    "Retiro en tienda"
+   ]
+  },
+  "final_cost": {
+   "verificationStatus": "verified_public",
+   "buttonLabels": [
+    "Total",
+    "Ir a pagar"
+   ]
+  },
+  "payment": {
+   "verificationStatus": "verified_public",
+   "buttonLabels": [
+    "Pagar (simulado)"
+   ],
+   "instruction": "En la tienda de práctica el pago es simulado: no ingreses datos reales. En una tienda real, el pago lo haces tú y PAUSA apaga el micrófono."
+  },
+  "confirmation": {
+   "verificationStatus": "verified_public",
+   "buttonLabels": [
+    "Número de pedido"
+   ]
+  }
+ }
+}

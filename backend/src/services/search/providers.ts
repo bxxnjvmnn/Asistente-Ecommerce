@@ -1,0 +1,43 @@
+import type { ProductResult, SearchMode, SearchRequest, SearchSource, SearchWarning } from '@pausa/shared';
+
+/**
+ * Arquitectura híbrida: cada fuente de productos implementa esta interfaz.
+ * Hoy: FirecrawlProvider (búsqueda real) y DemoProvider (catálogo ficticio).
+ * Futuro: AuthorizedFeedProvider (catálogos/APIs autorizadas por comercios) y
+ * DatabaseProvider (base centralizada con historial de precios y actualizaciones periódicas).
+ */
+export interface SearchEmitter {
+  status(stage: 'searching' | 'reviewing' | 'found', message: string): void;
+  product(p: ProductResult): void;
+}
+
+export interface ProviderContext {
+  signal?: AbortSignal;
+  emit: SearchEmitter;
+}
+
+export interface ProviderResult {
+  products: ProductResult[];
+  sources: SearchSource[];
+  warnings: SearchWarning[];
+  incomplete: boolean;
+  builtQuery: string | null;
+}
+
+export interface ProductSearchProvider {
+  readonly mode: SearchMode;
+  search(req: SearchRequest, ctx: ProviderContext): Promise<ProviderResult>;
+}
+
+export class SearchError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly httpStatus: number,
+    public readonly demoAvailable: boolean,
+  ) {
+    super(message);
+  }
+}
+
+export const noopEmitter: SearchEmitter = { status() {}, product() {} };

@@ -1,0 +1,16 @@
+{
+ "retailerId": "ripley",
+ "retailerName": "Ripley",
+ "allowedDomains": [
+  "ripley.cl",
+  "ripley.com"
+ ],
+ "lastReviewedAt": null,
+ "reviewedLayout": null,
+ "sourceUrls": [],
+ "limitations": [
+  "Revisión pendiente: el 2026-12-02 el sitio rechazó el acceso automático (HTTP 403) a la página de resultados, por lo que no se verificó ninguna etiqueta.",
+  "Mientras tanto se usan las instrucciones generales, sin afirmar nombres de botones propios de Ripley."
+ ],
+ "stepOverrides": {}
+}

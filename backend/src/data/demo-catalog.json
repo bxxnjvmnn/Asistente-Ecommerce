@@ -1,0 +1,871 @@
+{
+ "_aviso": "Catálogo DEMOSTRATIVO. Productos, marcas, tiendas y precios son FICTICIOS.",
+ "merchants": {
+  "vitrina": {
+   "id": "demo-vitrina",
+   "name": "VITRINA+ (demo)",
+   "isMarketplace": false
+  },
+  "austral": {
+   "id": "demo-austral",
+   "name": "Tienda Austral (demo)",
+   "isMarketplace": false
+  },
+  "mercado": {
+   "id": "demo-mercado",
+   "name": "Mercado Andino (demo)",
+   "isMarketplace": true
+  }
+ },
+ "products": [
+  {
+   "id": "demo-001",
+   "title": "Lavadora 8 kg carga superior con perilla",
+   "category": "electrodomesticos",
+   "merchant": "austral",
+   "price": 259990,
+   "originalPrice": null,
+   "brand": "Hogarmax",
+   "model": "HM-LS800",
+   "description": "Lavadora de carga superior con perilla giratoria para elegir el programa y botones físicos grandes.",
+   "shippingCost": 0,
+   "homeDelivery": true,
+   "storePickup": true,
+   "deliveryEstimate": "Llega en 3 a 5 días hábiles",
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Capacidad: 8 kg",
+    "Carga superior",
+    "Panel con perilla y botones físicos grandes",
+    "12 programas de lavado"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-002",
+   "title": "Lavadora 10 kg inverter con pantalla táctil",
+   "category": "electrodomesticos",
+   "merchant": "vitrina",
+   "price": 329990,
+   "originalPrice": 379990,
+   "brand": "Lumina",
+   "model": "LU-W10INV",
+   "description": null,
+   "shippingCost": 9990,
+   "homeDelivery": true,
+   "storePickup": true,
+   "deliveryEstimate": "Llega en 2 a 4 días hábiles",
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Capacidad: 10 kg",
+    "Motor inverter",
+    "Pantalla táctil",
+    "Conexión wifi"
+   ],
+   "keywords": [],
+   "priceConditions": [
+    {
+     "label": "Precio exclusivo con tarjeta de la tienda (demo)",
+     "price": 309990,
+     "requiresStoreCard": true
+    }
+   ]
+  },
+  {
+   "id": "demo-003",
+   "title": "Lavadora compacta 7 kg con botones físicos",
+   "category": "electrodomesticos",
+   "merchant": "mercado",
+   "price": 199990,
+   "originalPrice": null,
+   "brand": "Nordik",
+   "model": "NK-7C",
+   "description": "Lavadora compacta de uso sencillo, con botones físicos y perilla.",
+   "shippingCost": null,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Electro Sur SpA (vendedor externo, demo)",
+    "type": "marketplace_seller"
+   },
+   "features": [
+    "Capacidad: 7 kg",
+    "Botones físicos grandes",
+    "Perilla de programas",
+    "Uso sencillo, 6 programas"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-004",
+   "title": "Lavadora-secadora 9 kg",
+   "category": "electrodomesticos",
+   "merchant": "vitrina",
+   "price": 449990,
+   "originalPrice": null,
+   "brand": "Lumina",
+   "model": "LU-WD9",
+   "description": null,
+   "shippingCost": 0,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Capacidad de lavado: 9 kg",
+    "Capacidad de secado: 6 kg",
+    "Pantalla digital"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-005",
+   "title": "Lavadora semiautomática 6 kg",
+   "category": "electrodomesticos",
+   "merchant": "austral",
+   "price": null,
+   "originalPrice": null,
+   "brand": "Hogarmax",
+   "model": "HM-SA6",
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": null,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "unknown",
+   "seller": {
+    "name": null,
+    "type": "unknown"
+   },
+   "features": [
+    "Capacidad: 6 kg",
+    "Dos tinas",
+    "Controles mecánicos"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-006",
+   "title": "Refrigerador No Frost 300 litros con manillas grandes",
+   "category": "electrodomesticos",
+   "merchant": "vitrina",
+   "price": 389990,
+   "originalPrice": null,
+   "brand": "Polaria",
+   "model": "PO-NF300",
+   "description": null,
+   "shippingCost": 14990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Capacidad: 300 litros",
+    "No Frost",
+    "Manillas grandes",
+    "Dispensador de agua"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-007",
+   "title": "Refrigerador frío directo 200 litros con perilla",
+   "category": "electrodomesticos",
+   "merchant": "austral",
+   "price": 219990,
+   "originalPrice": null,
+   "brand": "Polaria",
+   "model": "PO-FD200",
+   "description": "Refrigerador simple, con control mecánico mediante perilla.",
+   "shippingCost": 0,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Capacidad: 200 litros",
+    "Control de temperatura con perilla",
+    "Puerta reversible"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-008",
+   "title": "Celular para adulto mayor con teclas grandes y botón SOS",
+   "category": "tecnologia",
+   "merchant": "vitrina",
+   "price": 49990,
+   "originalPrice": null,
+   "brand": "Senio",
+   "model": "SN-200",
+   "description": "Teléfono de uso sencillo con teclas grandes, números grandes y botón SOS.",
+   "shippingCost": 0,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Teclas grandes",
+    "Letras grandes en pantalla",
+    "Botón de emergencia SOS",
+    "Volumen alto",
+    "Compatible con audífonos"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-009",
+   "title": "Smartphone pantalla grande 6,7\" 128 GB",
+   "category": "tecnologia",
+   "merchant": "mercado",
+   "price": 189990,
+   "originalPrice": null,
+   "brand": "Vexa",
+   "model": "VX-67",
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Celumundo (vendedor externo, demo)",
+    "type": "marketplace_seller"
+   },
+   "features": [
+    "Pantalla 6,7 pulgadas",
+    "Almacenamiento: 128 GB",
+    "Batería 5000 mAh"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-010",
+   "title": "Celular básico tipo tapa con teclas grandes",
+   "category": "tecnologia",
+   "merchant": "austral",
+   "price": 34990,
+   "originalPrice": null,
+   "brand": "Senio",
+   "model": "SN-FLIP",
+   "description": null,
+   "shippingCost": 3990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Teclas grandes",
+    "Diseño tipo tapa",
+    "Linterna"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-011",
+   "title": "Smart TV 43\" con control remoto simplificado",
+   "category": "electrodomesticos",
+   "merchant": "vitrina",
+   "price": 219990,
+   "originalPrice": null,
+   "brand": "Visora",
+   "model": "VI-43FS",
+   "description": null,
+   "shippingCost": 0,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Pantalla 43 pulgadas",
+    "Full HD",
+    "Control remoto con botones grandes",
+    "Control por voz"
+   ],
+   "keywords": [
+    "televisor",
+    "tele",
+    "tv"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-012",
+   "title": "Smart TV 50\" 4K UHD",
+   "category": "electrodomesticos",
+   "merchant": "austral",
+   "price": 279990,
+   "originalPrice": null,
+   "brand": "Visora",
+   "model": "VI-50UK",
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Pantalla 50 pulgadas",
+    "Resolución 4K",
+    "3 entradas HDMI"
+   ],
+   "keywords": [
+    "televisor",
+    "tele",
+    "tv"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-013",
+   "title": "Televisor 32\" HD",
+   "category": "electrodomesticos",
+   "merchant": "mercado",
+   "price": 139990,
+   "originalPrice": null,
+   "brand": "Brillo",
+   "model": "BR-32H",
+   "description": null,
+   "shippingCost": 5990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "TecnoValle (vendedor externo, demo)",
+    "type": "marketplace_seller"
+   },
+   "features": [
+    "Pantalla 32 pulgadas",
+    "Resolución HD"
+   ],
+   "keywords": [
+    "televisor",
+    "tele",
+    "tv"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-014",
+   "title": "Hervidor eléctrico 1,7 L con apagado automático",
+   "category": "electrodomesticos",
+   "merchant": "vitrina",
+   "price": 19990,
+   "originalPrice": null,
+   "brand": "Cocinar",
+   "model": "CO-HV17",
+   "description": null,
+   "shippingCost": 3990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Capacidad: 1,7 litros",
+    "Apagado automático",
+    "Base giratoria"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-015",
+   "title": "Hervidor liviano 1 L con luz indicadora",
+   "category": "electrodomesticos",
+   "merchant": "austral",
+   "price": 14990,
+   "originalPrice": null,
+   "brand": "Cocinar",
+   "model": "CO-HV10",
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Capacidad: 1 litro",
+    "Liviano",
+    "Luz indicadora de encendido"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-016",
+   "title": "Alimento para perro adulto 15 kg",
+   "category": "mascotas",
+   "merchant": "vitrina",
+   "price": 42990,
+   "originalPrice": null,
+   "brand": "Huellitas",
+   "model": null,
+   "description": null,
+   "shippingCost": 0,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Peso: 15 kg",
+    "Para perros adultos",
+    "Sabor carne"
+   ],
+   "keywords": [
+    "comida para perro",
+    "alimentos"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-017",
+   "title": "Alimento para gato adulto 3 kg",
+   "category": "mascotas",
+   "merchant": "mercado",
+   "price": 15990,
+   "originalPrice": null,
+   "brand": "Michi",
+   "model": null,
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Mascotienda (vendedor externo, demo)",
+    "type": "marketplace_seller"
+   },
+   "features": [
+    "Peso: 3 kg",
+    "Para gatos adultos"
+   ],
+   "keywords": [
+    "comida para gato",
+    "alimentos"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-018",
+   "title": "Aceite de oliva extra virgen 1 L",
+   "category": "supermercado",
+   "merchant": "austral",
+   "price": 8990,
+   "originalPrice": null,
+   "brand": "Olivar",
+   "model": null,
+   "description": null,
+   "shippingCost": 2990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Contenido: 1 litro",
+    "Extra virgen"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-019",
+   "title": "Arroz grado 1, 1 kg",
+   "category": "supermercado",
+   "merchant": "austral",
+   "price": 1890,
+   "originalPrice": null,
+   "brand": "Granero",
+   "model": null,
+   "description": null,
+   "shippingCost": 2990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Contenido: 1 kg",
+    "Grano largo"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-020",
+   "title": "Set de 5 ollas antiadherentes con mangos ergonómicos",
+   "category": "hogar",
+   "merchant": "vitrina",
+   "price": 39990,
+   "originalPrice": null,
+   "brand": "Cocinar",
+   "model": null,
+   "description": null,
+   "shippingCost": 4990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "5 piezas",
+    "Antiadherente",
+    "Mangos ergonómicos",
+    "Liviano"
+   ],
+   "keywords": [
+    "utensilios de cocina",
+    "ollas"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-021",
+   "title": "Abridor de frascos ergonómico",
+   "category": "ayudas-tecnicas",
+   "merchant": "austral",
+   "price": 7990,
+   "originalPrice": null,
+   "brand": "Facilita",
+   "model": null,
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": null,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Agarre ergonómico",
+    "Para tapas de distintos tamaños"
+   ],
+   "keywords": [
+    "utensilios de cocina",
+    "ayuda técnica"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-022",
+   "title": "Silla de ruedas plegable liviana",
+   "category": "movilidad",
+   "merchant": "vitrina",
+   "price": 149990,
+   "originalPrice": null,
+   "brand": "Movi",
+   "model": "MV-SR13",
+   "description": null,
+   "shippingCost": 0,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Plegable",
+    "Peso: 13 kg",
+    "Frenos en ruedas traseras",
+    "Apoyapiés removibles"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-023",
+   "title": "Andador con ruedas, asiento y frenos",
+   "category": "movilidad",
+   "merchant": "mercado",
+   "price": 89990,
+   "originalPrice": null,
+   "brand": "Movi",
+   "model": "MV-AND4",
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Ortopedia Centro (vendedor externo, demo)",
+    "type": "marketplace_seller"
+   },
+   "features": [
+    "4 ruedas",
+    "Asiento incorporado",
+    "Frenos de mano",
+    "Plegable"
+   ],
+   "keywords": [
+    "rollator",
+    "burrito"
+   ],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-024",
+   "title": "Bastón de aluminio ajustable",
+   "category": "movilidad",
+   "merchant": "austral",
+   "price": 12990,
+   "originalPrice": null,
+   "brand": "Movi",
+   "model": null,
+   "description": null,
+   "shippingCost": 2990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Altura ajustable",
+    "Aluminio liviano",
+    "Punta antideslizante"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-025",
+   "title": "Barra de apoyo para baño 45 cm",
+   "category": "ayudas-tecnicas",
+   "merchant": "vitrina",
+   "price": 19990,
+   "originalPrice": null,
+   "brand": "Facilita",
+   "model": null,
+   "description": null,
+   "shippingCost": 3990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Largo: 45 cm",
+    "Acero inoxidable",
+    "Superficie antideslizante"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-026",
+   "title": "Lupa con luz LED",
+   "category": "ayudas-tecnicas",
+   "merchant": "austral",
+   "price": 9990,
+   "originalPrice": null,
+   "brand": "Facilita",
+   "model": null,
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Aumento 3x",
+    "Luz LED",
+    "Mango ergonómico"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-027",
+   "title": "Zapatos con velcro para adulto",
+   "category": "calzado",
+   "merchant": "mercado",
+   "price": 29990,
+   "originalPrice": null,
+   "brand": "Pasos",
+   "model": null,
+   "description": null,
+   "shippingCost": 3990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Calzados del Sur (vendedor externo, demo)",
+    "type": "marketplace_seller"
+   },
+   "features": [
+    "Cierre de velcro",
+    "Suela antideslizante",
+    "Plantilla acolchada"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-028",
+   "title": "Taladro inalámbrico 12 V",
+   "category": "ferreteria",
+   "merchant": "austral",
+   "price": 49990,
+   "originalPrice": null,
+   "brand": "Fuerza",
+   "model": "FZ-T12",
+   "description": null,
+   "shippingCost": 4990,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Batería 12 V",
+    "Incluye cargador",
+    "Inalámbrico"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-029",
+   "title": "Chaqueta impermeable con cierre grande",
+   "category": "vestuario",
+   "merchant": "vitrina",
+   "price": 34990,
+   "originalPrice": null,
+   "brand": "Abrigo",
+   "model": null,
+   "description": null,
+   "shippingCost": 0,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "VITRINA+ (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Impermeable",
+    "Cierre grande fácil de tomar",
+    "Capucha desmontable"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  },
+  {
+   "id": "demo-030",
+   "title": "Tensiómetro digital de brazo con pantalla grande",
+   "category": "cuidado-personal",
+   "merchant": "austral",
+   "price": 34990,
+   "originalPrice": null,
+   "brand": "Salud+",
+   "model": "SP-TB60",
+   "description": null,
+   "shippingCost": null,
+   "homeDelivery": true,
+   "storePickup": null,
+   "deliveryEstimate": null,
+   "availability": "in_stock",
+   "seller": {
+    "name": "Tienda Austral (demo)",
+    "type": "retailer"
+   },
+   "features": [
+    "Pantalla grande",
+    "Números grandes",
+    "Un solo botón",
+    "Memoria de 60 mediciones"
+   ],
+   "keywords": [],
+   "priceConditions": []
+  }
+ ]
+}

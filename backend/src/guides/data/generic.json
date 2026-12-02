@@ -1,0 +1,203 @@
+{
+ "retailerId": "generic",
+ "retailerName": "Tienda en línea",
+ "allowedDomains": [],
+ "lastReviewedAt": null,
+ "reviewedLayout": null,
+ "sourceUrls": [],
+ "limitations": [
+  "Instrucciones generales: cada tienda organiza su página de forma distinta.",
+  "PAUSA no puede ver la página de la tienda: avanzas tú, confirmando cada paso."
+ ],
+ "steps": [
+  {
+   "id": "review_product",
+   "title": "Revisa el producto",
+   "instruction": "Mira que el nombre, el modelo y el precio sean los mismos que viste en PAUSA. Revisa también quién lo vende y si hay stock.",
+   "buttonLabels": [],
+   "helpInstruction": "El nombre y el precio suelen estar arriba, junto a la foto. Quién lo vende suele aparecer cerca del precio o del botón para comprar, con palabras como “Vendido por”.",
+   "alternativePaths": [
+    "Si el precio es distinto al que viste en PAUSA, confía en el de la tienda: los precios cambian.",
+    "Si dice “Agotado” o “Sin stock”, vuelve a PAUSA para ver otra alternativa."
+   ],
+   "securityTip": "Si lo vende otra persona o empresa (vendedor externo), revisa sus opiniones antes de comprar.",
+   "verificationStatus": "general",
+   "sourceUrl": null,
+   "sensitive": false,
+   "checklist": [
+    "El nombre y modelo coinciden",
+    "El precio es el esperado",
+    "Sé quién lo vende",
+    "Hay stock disponible"
+   ]
+  },
+  {
+   "id": "add_to_cart",
+   "title": "Agrega el producto al carrito",
+   "instruction": "Busca un botón para agregar el producto al carrito y presiónalo una vez.",
+   "buttonLabels": [
+    "Agregar al carro",
+    "Agregar al carrito",
+    "Añadir al carro",
+    "Agregar a la bolsa",
+    "Comprar ahora"
+   ],
+   "helpInstruction": "El botón suele estar cerca del precio. Si la página es larga, desliza un poco hacia abajo. A veces primero debes elegir color, talla o tamaño.",
+   "alternativePaths": [
+    "Si te pide elegir una opción (color, talla, voltaje), elígela y vuelve a buscar el botón.",
+    "Si aparece una ventana con “garantía extendida” u otros productos, puedes cerrarla o elegir “No, gracias”."
+   ],
+   "securityTip": "Presiónalo una sola vez: si lo presionas varias veces podrías agregar más de una unidad.",
+   "verificationStatus": "general",
+   "sourceUrl": null,
+   "sensitive": false,
+   "checklist": [
+    "Presioné el botón una vez",
+    "Vi un mensaje de que se agregó"
+   ]
+  },
+  {
+   "id": "review_cart",
+   "title": "Revisa tu carrito",
+   "instruction": "Abre el carrito (suele ser un ícono de carro o bolsa arriba a la derecha) y revisa que esté solo lo que quieres comprar, con la cantidad correcta.",
+   "buttonLabels": [
+    "Ver carro",
+    "Ir al carro",
+    "Carrito",
+    "Mi bolsa"
+   ],
+   "helpInstruction": "El carrito suele mostrarse con un ícono de carro de supermercado o de bolsa en la parte superior de la página.",
+   "alternativePaths": [
+    "Si hay productos que no quieres, busca “Eliminar” o el ícono de basurero.",
+    "Si la cantidad no es la correcta, usa los botones “+” o “−”."
+   ],
+   "securityTip": "Revisa que no se haya agregado un seguro, garantía o servicio que no pediste.",
+   "verificationStatus": "general",
+   "sourceUrl": null,
+   "sensitive": false,
+   "checklist": [
+    "Solo está lo que quiero",
+    "La cantidad es correcta",
+    "No hay servicios extra que no pedí"
+   ]
+  },
+  {
+   "id": "login",
+   "title": "Inicia sesión o compra como invitado",
+   "instruction": "Algunas tiendas piden una cuenta para comprar; otras permiten seguir como invitado. Elige lo que te acomode. PAUSA no necesita ni debe conocer tus datos de acceso.",
+   "buttonLabels": [
+    "Iniciar sesión",
+    "Continuar como invitado",
+    "Crear cuenta",
+    "Continuar compra"
+   ],
+   "helpInstruction": "Si no tienes cuenta y no quieres crearla, busca “Comprar como invitado”. Si no existe esa opción, la tienda te pedirá crear una cuenta.",
+   "alternativePaths": [
+    "Si olvidaste tu contraseña, usa “¿Olvidaste tu contraseña?” en la misma tienda."
+   ],
+   "securityTip": "Nunca compartas tu contraseña con nadie, tampoco con PAUSA. Escribe tu contraseña solo en la página oficial de la tienda.",
+   "verificationStatus": "general",
+   "sourceUrl": null,
+   "sensitive": true,
+   "checklist": [
+    "Estoy en la página oficial de la tienda",
+    "Ingresé mis datos yo mismo"
+   ]
+  },
+  {
+   "id": "delivery",
+   "title": "Elige cómo recibirlo",
+   "instruction": "Elige entre despacho a domicilio (te lo llevan) o retiro en tienda (vas a buscarlo). Revisa la dirección y la fecha estimada.",
+   "buttonLabels": [
+    "Despacho a domicilio",
+    "Retiro en tienda",
+    "Envío a domicilio"
+   ],
+   "helpInstruction": "Si eliges despacho, revisa que la dirección, comuna y número sean correctos. Si eliges retiro, revisa en qué tienda y desde qué fecha.",
+   "alternativePaths": [
+    "Si tu comuna no tiene despacho, prueba con retiro en tienda.",
+    "Si el despacho es muy caro, compara con otra tienda en PAUSA."
+   ],
+   "securityTip": "El costo del despacho puede cambiar según tu dirección: revísalo antes de pagar.",
+   "verificationStatus": "general",
+   "sourceUrl": null,
+   "sensitive": false,
+   "checklist": [
+    "La dirección o tienda de retiro es correcta",
+    "Conozco la fecha estimada",
+    "Sé cuánto cuesta el despacho"
+   ]
+  },
+  {
+   "id": "final_cost",
+   "title": "Revisa el costo final",
+   "instruction": "Antes de pagar, revisa el resumen: precio del producto, descuentos, despacho y el total. PAUSA no puede ver estos valores: revísalos tú en la pantalla de la tienda.",
+   "buttonLabels": [
+    "Resumen de compra",
+    "Total",
+    "Continuar",
+    "Ir a pagar"
+   ],
+   "helpInstruction": "El resumen suele estar a la derecha o al final de la página. Busca la palabra “Total”.",
+   "alternativePaths": [
+    "Si el total es mayor a lo esperado, revisa si se sumó despacho, un seguro o un servicio extra.",
+    "Si un precio con descuento exige una tarjeta de la tienda, revisa si pagarás con esa tarjeta."
+   ],
+   "securityTip": "Si un descuento dice “exclusivo con tarjeta”, ese precio solo aplica pagando con esa tarjeta.",
+   "verificationStatus": "general",
+   "sourceUrl": null,
+   "sensitive": false,
+   "checklist": [
+    "Revisé el precio del producto",
+    "Revisé el despacho",
+    "Revisé el total",
+    "Entiendo las condiciones del medio de pago"
+   ]
+  },
+  {
+   "id": "payment",
+   "title": "Paga de forma segura",
+   "instruction": "El pago lo haces tú, directamente en la tienda. PAUSA apagó el micrófono en este paso. No compartas tus claves ni códigos con nadie.",
+   "buttonLabels": [
+    "Pagar",
+    "Ir a pagar",
+    "Finalizar compra"
+   ],
+   "helpInstruction": "Normalmente la tienda te llevará a una página de pago (por ejemplo, de tu banco). Revisa que el monto sea el mismo del total.",
+   "alternativePaths": [
+    "Si el pago es rechazado, no lo intentes muchas veces seguidas: consulta con tu banco por su canal oficial."
+   ],
+   "securityTip": "Ningún vendedor ni tienda te pedirá pagar por transferencia a una cuenta personal ni compartir códigos que te lleguen por SMS.",
+   "verificationStatus": "general",
+   "sourceUrl": null,
+   "sensitive": true,
+   "checklist": [
+    "El monto del pago es igual al total",
+    "Estoy en una página de pago oficial",
+    "No compartí claves ni códigos"
+   ]
+  },
+  {
+   "id": "confirmation",
+   "title": "Confirma tu compra",
+   "instruction": "Revisa si apareció un mensaje de compra exitosa o un número de pedido. Anótalo o toma una foto. También deberías recibir un correo.",
+   "buttonLabels": [
+    "Número de pedido",
+    "Número de orden",
+    "Compra exitosa"
+   ],
+   "helpInstruction": "Si no ves un número de pedido, revisa tu correo (también la carpeta de spam) en los próximos minutos.",
+   "alternativePaths": [
+    "Si no recibes confirmación, contacta a la tienda por su canal oficial antes de volver a comprar."
+   ],
+   "securityTip": "Guarda el número de pedido. Desconfía de mensajes que te pidan pagar de nuevo para “liberar” tu pedido.",
+   "verificationStatus": "general",
+   "sourceUrl": null,
+   "sensitive": false,
+   "checklist": [
+    "Tengo un número de pedido",
+    "Recibí o espero un correo de confirmación"
+   ]
+  }
+ ]
+}

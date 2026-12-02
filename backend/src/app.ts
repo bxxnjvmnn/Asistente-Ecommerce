@@ -1,0 +1,53 @@
+import cors from 'cors';
+import express, { type Express } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import type { AppConfig } from './config';
+import { GuideRegistry } from './guides/registry';
+import { errorHandler, notFound } from './middleware/errors';
+import { createRouter } from './routes';
+import { DemoProvider } from './services/demo/demoProvider';
+import { FirecrawlClient } from './services/firecrawl/client';
+import { FirecrawlProvider } from './services/firecrawl/firecrawlProvider';
+import { SearchService } from './services/search/searchService';
+
+export interface AppOverrides {
+  fetchImpl?: typeof fetch;
+}
+
+export function createApp(config: AppConfig, overrides: AppOverrides = {}): Express {
+  const client = new FirecrawlClient({
+    apiKey: config.firecrawlApiKey,
+    baseUrl: config.firecrawlBaseUrl,
+    timeoutMs: config.firecrawlTimeoutMs,
+    maxRetries: config.firecrawlMaxRetries,
+    fetchImpl: overrides.fetchImpl,
+  });
+  const demo = new DemoProvider(config.frontendUrl);
+  const firecrawl = client.configured
+    ? new FirecrawlProvider(client, {
+        searchLimit: config.searchLimit,
+        scrapeLimit: config.scrapeLimit,
+        scrapeConcurrency: config.scrapeConcurrency,
+        useProductFormat: config.useProductFormat,
+      })
+    : null;
+  const search = new SearchService({ firecrawl, demo, demoMode: config.demoMode, cacheTtlSeconds: config.cacheTtlSeconds });
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', false);
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
+    next();
+  });
+  // CORS restringido al frontend configurado.
+  app.use(cors({ origin: [config.frontendUrl], methods: ['GET', 'POST'], maxAge: 600 }));
+  app.use(express.json({ limit: '16kb' }));
+  app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false }));
+  app.use('/api', createRouter({ config, search, guides: new GuideRegistry(), demo, firecrawlConfigured: client.configured }));
+  app.use(notFound);
+  app.use(errorHandler);
+  return app;
+}
