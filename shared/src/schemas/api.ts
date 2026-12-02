@@ -1,0 +1,84 @@
+import { z } from 'zod';
+import { ProductResultSchema } from './product';
+
+export const MAX_QUERY_LENGTH = 200;
+
+export const SearchPreferencesSchema = z.object({
+  easyToUse: z.boolean().optional(),
+  homeDelivery: z.boolean().optional(),
+  physicalButtons: z.boolean().optional(),
+  largeText: z.boolean().optional(),
+  cheap: z.boolean().optional(),
+});
+export type SearchPreferences = z.infer<typeof SearchPreferencesSchema>;
+
+export const SearchRequestSchema = z.object({
+  query: z.string().trim().min(2).max(MAX_QUERY_LENGTH),
+  budgetMax: z.number().int().positive().max(100_000_000).nullable().optional(),
+  category: z.string().max(60).nullable().optional(),
+  preferences: SearchPreferencesSchema.optional(),
+  requiredFeatures: z.array(z.string().max(60)).max(10).optional(),
+  /** Fuerza el catálogo demostrativo (el usuario lo aceptó o el equipo lo activó). */
+  demo: z.boolean().optional(),
+});
+export type SearchRequest = z.infer<typeof SearchRequestSchema>;
+
+export const SearchWarningSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+});
+export type SearchWarning = z.infer<typeof SearchWarningSchema>;
+
+export const SearchSourceSchema = z.object({
+  url: z.string(),
+  merchantName: z.string(),
+  status: z.enum(['ok', 'failed', 'skipped']),
+  reason: z.string().nullable(),
+});
+export type SearchSource = z.infer<typeof SearchSourceSchema>;
+
+export const SearchModeSchema = z.enum(['firecrawl', 'demo']);
+export type SearchMode = z.infer<typeof SearchModeSchema>;
+
+export const SearchResponseSchema = z.object({
+  mode: SearchModeSchema,
+  query: z.string(),
+  builtQuery: z.string().nullable(),
+  products: z.array(ProductResultSchema),
+  sources: z.array(SearchSourceSchema),
+  warnings: z.array(SearchWarningSchema),
+  fetchedAt: z.string(),
+  incomplete: z.boolean(),
+  cached: z.boolean(),
+});
+export type SearchResponse = z.infer<typeof SearchResponseSchema>;
+
+/** Eventos de la búsqueda progresiva (NDJSON, un objeto por línea). */
+export type SearchStreamEvent =
+  | { type: 'status'; stage: 'searching' | 'reviewing' | 'found'; message: string }
+  | { type: 'product'; product: z.infer<typeof ProductResultSchema> }
+  | { type: 'done'; response: SearchResponse }
+  | { type: 'error'; code: string; message: string; demoAvailable: boolean };
+
+export const HealthResponseSchema = z.object({
+  status: z.literal('ok'),
+  firecrawlConfigured: z.boolean(),
+  demoMode: z.boolean(),
+  limits: z.object({
+    searchLimit: z.number(),
+    scrapeLimit: z.number(),
+    scrapeConcurrency: z.number(),
+    cacheTtlSeconds: z.number(),
+  }),
+  time: z.string(),
+});
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export const ApiErrorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    demoAvailable: z.boolean().optional(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;

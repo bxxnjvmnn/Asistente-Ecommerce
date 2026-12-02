@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { canonicalKey, cheapestOf, dedupeProducts, extractModel, filterProducts, groupSameProduct, rankProducts, sortByPrice, type ProductResult } from '../src';
+
+function make(over: Partial<ProductResult> & { id: string; title: string }): ProductResult {
+  const base: ProductResult = {
+    id: over.id, title: over.title, brand: null, model: null, canonicalKey: '', priceHistory: [],
+    category: 'electrodomesticos', description: null, price: null, originalPrice: null, currency: 'CLP',
+    merchant: { id: 'm1', name: 'Tienda 1', domain: 'tienda1.cl', isMarketplace: false },
+    seller: { name: null, type: 'unknown' }, productUrl: null, imageUrl: null, availability: 'unknown',
+    shippingCost: null, deliveryEstimate: null, homeDelivery: null, storePickup: null, features: [],
+    accessibilityFeatures: [], sourceUrl: null, fetchedAt: '2026-12-02T00:00:00.000Z', priceConditions: [],
+    sourceType: 'demo', sponsored: false,
+  };
+  const p = { ...base, ...over };
+  p.canonicalKey = over.canonicalKey ?? canonicalKey(p);
+  return p;
+}
+
+const products = [
+  make({ id: 'a', title: 'Lavadora 8 kg carga superior', price: 289_990, features: ['Panel con botones físicos y perilla'], homeDelivery: true, availability: 'in_stock' }),
+  make({ id: 'b', title: 'Lavadora 9 kg inverter', price: 349_990, features: ['Pantalla táctil'], availability: 'in_stock' }),
+  make({ id: 'c', title: 'Lavadora 7 kg', price: null, availability: 'in_stock' }),
+  make({ id: 'd', title: 'Lavadora 6 kg compacta', price: 199_990, shippingCost: 0, availability: 'in_stock' }),
+];
+
+describe('rankProducts', () => {
+  it('respeta el presupuesto como restricción principal', () => {
+    const r = rankProducts(products, { query: 'lavadora', budgetMax: 300_000, requiredFeatures: [], preferences: {} });
+    const over = r.find((x) => x.product.id === 'b')!;
+    expect(over.withinBudget).toBe(false);
+    expect(over.excludedReason).toMatch(/presupuesto/);
+    expect(r[r.length - 1].product.id).toBe('b');
+  });
+
+  it('precio desconocido no se trata como cero ni como dentro del presupuesto', () => {
+    const r = rankProducts(products, { query: 'lavadora', budgetMax: 300_000, requiredFeatures: [], preferences: {} });
+    const unknown = r.find((x) => x.product.id === 'c')!;
+    expect(unknown.withinBudget).toBeNull();
+    expect(unknown.missingInfo.join(' ')).toMatch(/no informa el precio/);
+  });
+
+  it('botones físicos solo con evidencia en la ficha', () => {
+    const r = rankProducts(products, { query: 'lavadora', budgetMax: null, requiredFeatures: ['botones físicos'], preferences: { physicalButtons: true } });
+    expect(r[0].product.id).toBe('a');
+    expect(r[0].explanation).toMatch(/botones físicos/);
+    expect(r.find((x) => x.product.id === 'd')!.excludedReason).toMatch(/botones físicos/);
+  });
+
+  it('explicación en lenguaje sencillo', () => {
+    const r = rankProducts(products, { query: 'lavadora', budgetMax: 300_000, requiredFeatures: [], preferences: {} });
+    expect(r[0].explanation).toMatch(/^Esta opción podría convenirte porque/);
+  });
+
+  it('despacho desconocido no es gratis', () => {
+    const r = rankProducts(products, { query: 'lavadora', budgetMax: null, requiredFeatures: [], preferences: {} });
+    const a = r.find((x) => x.product.id === 'a')!;
+    expect(a.reasons.join(' ')).not.toMatch(/gratis/);
+    expect(a.missingInfo.join(' ')).toMatch(/despacho no informado/i);
+  });
+});
+
+describe('orden, filtros y agrupación', () => {
+  it('ordena por precio dejando los desconocidos al final', () => {
+    expect(sortByPrice(products).map((p) => p.id)).toEqual(['d', 'a', 'b', 'c']);
+    expect(sortByPrice(products, 'desc').map((p) => p.id)).toEqual(['b', 'a', 'd', 'c']);
+  });
+  it('más económica usa solo precios conocidos', () => {
+    expect(cheapestOf(products)?.id).toBe('d');
+  });
+  it('filtro de precio excluye precios desconocidos salvo que se pidan', () => {
+    expect(filterProducts(products, { priceMax: 300_000 }).map((p) => p.id)).toEqual(['a', 'd']);
+    expect(filterProducts(products, { priceMax: 300_000, includeUnknownPrice: true }).map((p) => p.id)).toContain('c');
+  });
+  it('extrae modelo y agrupa el mismo producto entre comercios', () => {
+    expect(extractModel('Lavadora Samsung WA13T5260BY 13 kg')).toBe('WA13T5260BY');
+    expect(extractModel('Lavadora 9KG blanca')).toBeNull();
+    const x = make({ id: 'x', title: 'Samsung WA13T5260BY', brand: 'Samsung', model: 'WA13T5260BY', price: 300_000 });
+    const y = make({ id: 'y', title: 'Lavadora Samsung WA13T5260BY 13kg', brand: 'Samsung', model: 'WA13T5260BY', price: 280_000, merchant: { id: 'm2', name: 'Tienda 2', domain: 't2.cl', isMarketplace: null } });
+    const groups = groupSameProduct([x, y, products[0]]);
+    const g = groups.find((gg) => gg.offers.length === 2)!;
+    expect(g.merchantCount).toBe(2);
+    expect(g.minPrice).toBe(280_000);
+  });
+  it('elimina duplicados por URL', () => {
+    const p1 = make({ id: '1', title: 'A', productUrl: 'https://www.t.cl/p/1?utm=x' });
+    const p2 = make({ id: '2', title: 'A distinto', productUrl: 'https://t.cl/p/1' });
+    expect(dedupeProducts([p1, p2])).toHaveLength(1);
+  });
+});
