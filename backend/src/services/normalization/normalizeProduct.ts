@@ -15,6 +15,7 @@ import { safeUrlOrNull } from '../../security/urlSafety';
 import { FirecrawlProductSchema, type FirecrawlScrapeData } from '../firecrawl/client';
 import type { ScoredCandidate } from '../search/resultFilter';
 import type { ListingItem } from './listingParser';
+import { PRODUCT_PATH, priceRegex } from './patterns';
 
 /**
  * Convierte la respuesta de Firecrawl en un ProductResult validado.
@@ -24,7 +25,7 @@ import type { ListingItem } from './listingParser';
  *  - Precios exclusivos con tarjeta van en priceConditions, no como precio principal.
  */
 
-const PRICE_RE = /\$\s?(\d{1,3}(?:\.\d{3})+|\d{4,})/g;
+const PRICE_RE = priceRegex();
 const CARD_RE = /(tarjeta|\bcmr\b|cencosud|exclusiv|con tc\b|precio ripley)/i;
 const ORIGINAL_RE = /(normal|antes|precio original|precio lista|precio referencia|ahorra)/i;
 
@@ -181,6 +182,19 @@ export function normalizeScrapedProduct(data: FirecrawlScrapeData, candidate: Sc
   const model = toPlainText(product.model ?? product.mpn, 60) ?? extractModel(title);
   const images = product.images?.map((i) => (typeof i === 'string' ? i : i.url ?? null)) ?? [];
   const imageUrl = safeUrlOrNull(images[0] ?? product.image ?? firstString(meta.ogImage) ?? firstString(meta['og:image']), { requireHttps: true });
+
+  // Una página que no es ficha y sin precio estructurado: si el texto trae muchos precios es una lista
+  // que no se pudo leer; si no trae precio y el comercio es desconocido, no hay un producto verificable.
+  // Nunca se toma "el primer precio" de una lista como si fuera el de un producto.
+  if (moneyAmount(variant?.price) === null) {
+    const path = new URL(finalUrl).pathname;
+    const productPath = PRODUCT_PATH.some((re) => re.test(path)) && !/\/(collections?|categor[ií]a|category|c|lista|listas|busqueda|search)\//i.test(path);
+    const priceLines = md.split('\n').filter((l) => priceRegex().test(l)).length;
+    if (!productPath && priceLines >= 4) return null;
+  }
+  // Tienda desconocida y sin precio: no hay nada verificable que mostrar
+  // (caso real: "Polar y Polerones - Hombre - black", una categoría con ruta .html).
+  if (price === null && !known) return null;
 
   const priceConditions = [...mdPrices.conditions];
   if (shipping.note) priceConditions.push({ label: shipping.note, price: null, requiresStoreCard: false });

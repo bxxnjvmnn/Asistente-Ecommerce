@@ -11,6 +11,12 @@ const NON_COMMERCE = [
   'quora.com', 'amazon.com', 'aliexpress.com', 'temu.com', 'shein.com', 'google.com', 'gob.cl', 'medium.com',
 ];
 
+/**
+ * Comparadores de precios: no venden. Knasta se usó solo como referencia de diseño;
+ * PAUSA no extrae sus datos y siempre enlaza a la tienda que vende.
+ */
+const PRICE_AGGREGATORS = ['knasta.cl', 'solotodo.cl', 'solotodo.com', 'comparaprecios.cl', 'preciosmundi.com', 'pricenetwork.cl'];
+
 /** Páginas de categoría o listado de una tienda: sirven, porque PAUSA lee cada tarjeta de producto. */
 const LISTING_PATH = [
   /\/search/i, /\/buscar/i, /\/busqueda/i, /[?&](q|ntt|query|search)=/i, /\/category\//i, /\/categoria/i,
@@ -37,7 +43,7 @@ export function scoreCandidate(r: FirecrawlWebResult, term: string): ScoredCandi
   const url = check.url;
   const host = url.hostname.toLowerCase();
   const reg = registrableDomain(host);
-  if (NON_COMMERCE.some((d) => reg === d || host.endsWith(`.${d}`))) return null;
+  if ([...NON_COMMERCE, ...PRICE_AGGREGATORS].some((d) => reg === d || host.endsWith(`.${d}`))) return null;
 
   const merchant = findMerchantByHost(host);
   const path = `${url.pathname}${url.search}`;

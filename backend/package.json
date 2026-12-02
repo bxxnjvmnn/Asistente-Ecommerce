@@ -8,7 +8,8 @@
     "start": "tsx src/index.ts",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
-    "smoke:firecrawl": "tsx scripts/smoke-firecrawl.ts"
+    "smoke:firecrawl": "tsx scripts/smoke-firecrawl.ts",
+    "sample:firecrawl": "tsx scripts/sample-firecrawl.ts"
   },
   "dependencies": {
     "@pausa/shared": "*",

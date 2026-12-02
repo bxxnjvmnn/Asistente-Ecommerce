@@ -2,6 +2,7 @@ import { normalizeText, registrableDomain, tokenize, type PriceCondition } from 
 import { toPlainText } from '../../security/sanitize';
 import { safeUrlOrNull } from '../../security/urlSafety';
 import { parseClp } from './normalizeProduct';
+import { PRODUCT_PATH, priceRegex } from './patterns';
 
 /**
  * Lector determinista de páginas de categoría o de resultados de una tienda.
@@ -28,13 +29,9 @@ export interface ListingItem {
 }
 
 /** Rutas típicas de fichas de producto (compartido con el filtro de resultados). */
-export const PRODUCT_PATH = [
-  /\/product\//i, /\/producto\//i, /\/productos\/[^/]+$/i, /\/p\/[^/]+/i, /\/p\/?$/i, /\/ip\//i, /\/articulo\//i,
-  /\/MLC-?\d+/i, /-\d{6,}p\/?$/i, /-\d{5,}(\.html)?$/i, /\/\d{6,}(\/|$)/, /\.html$/i, /\/dp\//i, /\/item\//i,
-];
+export { PRODUCT_PATH };
 
-// "+$24.990 puedes llevar…" es un accesorio, no el precio; "$18.990/un" es precio por unidad.
-const PRICE_RE = /(?<!\+\s?)\$\s?(\d{1,3}(?:\.\d{3})+|\d{4,})(?!\s*\/)/g;
+const PRICE_RE = priceRegex();
 const HAS_PRICE = /\$\s?\d/;
 /** Destino de un enlace markdown; admite un nivel de paréntesis dentro de la URL ("quality(75)"). */
 const DEST = String.raw`\((?:[^()\s]|\([^()\s]*\))*\)`;
@@ -43,7 +40,7 @@ const LINK_RE = new RegExp(String.raw`\[([^\]]*)\]` + DEST, 'g');
 const FIRST_IMAGE_RE = new RegExp(String.raw`!\[([^\]]{2,200})\]\(((?:[^()\s]|\([^()\s]*\))+)\)`);
 const ORIGINAL_LABEL = /(costaba|normal|antes|precio original|precio lista|precio referencia)\s*:?\s*$/i;
 const CARD_LABEL = /(tarjeta|\bcmr\b|cencosud|exclusiv|con tc\b|precio ripley)/i;
-const SKIP_PRICE_LINE = /(despacho|env[ií]o|cuota|mensual|sobre \$|desde \$|por compras|ahorra|puedes (llevar|agregar)|adicional)/i;
+const SKIP_PRICE_LINE = /(despacho|env[ií]o|cuota|mensual|sobre \$|desde \$|por compras|ahorra|puedes (llevar|agregar)|adicional|precio (por|x) (kilo|kg|litro|lt|unidad|un|metro)|valor (por|x) (kilo|kg|litro|lt|unidad))/i;
 /** Etiqueta sola en la línea anterior al precio ("Normal" ↵ "$299.990"). */
 const ORIGINAL_ALONE = /^(costaba|normal|antes|precio normal|precio original|precio lista|precio referencia)\s*:?$/i;
 const MAIN_ALONE = /^(internet|oferta|precio internet|precio oferta|ahora|precio)\s*:?$/i;
@@ -112,6 +109,15 @@ export function splitGluedBrand(line: string, productUrl: string | null = null):
     if (!lowerPrev && !allCaps) continue;
     if (!slugFirst || !normalizeText(title).startsWith(slugFirst)) return { brand: null, title: line };
     return { brand, title };
+  }
+  // Marca pegada a una palabra en mayúsculas ("SamsungLED Smart TV", "TCLQLED Smart TV"):
+  // solo con la confirmación de la dirección ("/led-smart-tv-…", "/qled-smart-tv-…").
+  if (slugFirst && slugFirst.length >= 3) {
+    const firstWord = line.split(/\s/)[0];
+    const k = normalizeText(firstWord).indexOf(slugFirst);
+    if (k >= 2 && k <= 20 && normalizeText(firstWord).length > k) {
+      return { brand: firstWord.slice(0, k), title: line.slice(k) };
+    }
   }
   return { brand: null, title: line };
 }
