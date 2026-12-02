@@ -13,3 +13,6 @@ coverage/
 # Playwright
 test-results/
 playwright-report/
+
+# Capturas de respaldo de la demostración
+capturas-demo/
