@@ -25,6 +25,7 @@ const EnvSchema = z.object({
   FIRECRAWL_TIMEOUT_MS: int(30_000, 1000, 120_000),
   FIRECRAWL_MAX_RETRIES: int(1, 0, 3),
   FIRECRAWL_PRODUCT_FORMAT: bool,
+  SEARCH_RATE_LIMIT_PER_MINUTE: int(12, 1, 600),
   FIRECRAWL_BASE_URL: z.string().url().default('https://api.firecrawl.dev'),
 });
 
@@ -42,6 +43,7 @@ export interface AppConfig {
   firecrawlMaxRetries: number;
   useProductFormat: boolean;
   firecrawlBaseUrl: string;
+  searchRateLimitPerMinute: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -60,5 +62,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     firecrawlMaxRetries: e.FIRECRAWL_MAX_RETRIES,
     useProductFormat: e.FIRECRAWL_PRODUCT_FORMAT ?? true,
     firecrawlBaseUrl: e.FIRECRAWL_BASE_URL.replace(/\/$/, ''),
+    searchRateLimitPerMinute: e.SEARCH_RATE_LIMIT_PER_MINUTE,
   };
 }

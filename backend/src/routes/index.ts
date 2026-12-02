@@ -29,9 +29,12 @@ function abortOnClose(res: Response): AbortController {
 export function createRouter(deps: RouteDeps): Router {
   const r = Router();
 
+  // Protege los créditos de Firecrawl. Las búsquedas demo no consumen créditos
+  // (siguen cubiertas por el límite general de /api).
   const searchLimiter = rateLimit({
     windowMs: 60_000,
-    limit: 12,
+    limit: deps.config.searchRateLimitPerMinute,
+    skip: (req) => deps.search.modeFor({ query: '', ...(req.body ?? {}) }) === 'demo',
     standardHeaders: 'draft-8',
     legacyHeaders: false,
     message: { error: { code: 'rate_limited', message: 'Hiciste muchas búsquedas seguidas. Espera un minuto e intenta de nuevo.' } },

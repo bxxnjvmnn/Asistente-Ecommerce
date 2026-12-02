@@ -168,3 +168,15 @@ describe('Sin API Key / modo demostración', () => {
     expect((await request(app).post('/api/products/search').set('content-type', 'application/json').send('{malo')).status).toBe(400);
   });
 });
+
+describe('Rate limiting', () => {
+  it('limita búsquedas reales pero no las de demostración', async () => {
+    const m = mockFetch((path, body) => (path === '/v2/search' ? { status: 200, json: { success: true, data: { web: [] } } } : scrapeFor(body.url)));
+    const app = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false, searchRateLimitPerMinute: 2 }), { fetchImpl: m.fn });
+    for (let i = 0; i < 2; i++) expect((await request(app).post('/api/products/search').send({ query: `lavadora ${i}` })).status).toBe(200);
+    const limited = await request(app).post('/api/products/search').send({ query: 'lavadora 3' });
+    expect(limited.status).toBe(429);
+    expect(limited.body.error.message).toMatch(/muchas búsquedas/);
+    expect((await request(app).post('/api/products/search').send({ query: 'lavadora', demo: true })).status).toBe(200);
+  });
+});
