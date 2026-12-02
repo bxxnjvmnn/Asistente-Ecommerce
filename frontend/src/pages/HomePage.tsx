@@ -10,7 +10,9 @@ import { RiskResult } from '../features/fraud-protection/RiskResult';
 import { useRanked } from '../features/recommendations/useRanked';
 import { MicButton, RepeatButton, VoiceStatus } from '../features/voice/VoiceControls';
 import { PROFILES, usePreferences } from '../store/preferences';
-import { useSearch } from '../store/search';
+import { useSearch, type StoreProgress } from '../store/search';
+import { StoreProgressList } from '../features/search/StoreProgressList';
+import { announce } from '../features/voice/speech';
 
 export const EXAMPLES = [
   'Necesito una lavadora económica',
@@ -98,22 +100,48 @@ function Conversation() {
   );
 }
 
+function progressSummary(progress: StoreProgress[], found: number): string {
+  const done = progress.filter((p) => p.state !== 'pending').length;
+  if (!progress.length) return '';
+  return `Revisé ${done} de ${progress.length} páginas de tiendas. Llevo ${found} ${found === 1 ? 'producto' : 'productos'}.`;
+}
+
 function SearchStatusBox() {
-  const { status, statusMessage, error, cancel, run, criteria, warnings, incomplete, cached, fetchedAt } = useSearch();
+  const { status, statusMessage, error, cancel, run, criteria, warnings, incomplete, cached, fetchedAt, progress, products, mode } = useSearch();
+  const firstFound = useRef(false);
+  // Aviso hablado (solo si la persona activó la lectura en voz alta): primeros resultados.
+  useEffect(() => {
+    if (status !== 'loading') {
+      firstFound.current = false;
+      return;
+    }
+    if (products.length > 0 && !firstFound.current) {
+      firstFound.current = true;
+      announce(`Ya encontré ${products.length === 1 ? 'una opción' : 'algunas opciones'}. Sigo revisando otras tiendas.`);
+    }
+  }, [status, products.length]);
+
   if (status === 'loading')
     return (
-      <div role="status" aria-live="polite" className="card flex flex-wrap items-center gap-3 p-4">
-        <Loader2 aria-hidden className="h-6 w-6 animate-spin text-teal-dark" />
-        <p className="flex-1 font-semibold text-petrol">{statusMessage}…</p>
-        <button type="button" className="btn-ghost" onClick={cancel}>
-          <Square aria-hidden className="h-4 w-4" /> Detener búsqueda
-        </button>
+      <div className="card p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Loader2 aria-hidden className="h-6 w-6 animate-spin text-teal-dark" />
+          <p className="flex-1 font-semibold text-petrol" role="status" aria-live="polite">
+            {statusMessage}… {progressSummary(progress, products.length)}
+          </p>
+          <button type="button" className="btn-ghost" onClick={cancel}>
+            <Square aria-hidden className="h-4 w-4" /> Detener búsqueda
+          </button>
+        </div>
+        {products.length > 0 && <p className="mt-2 text-slate-700">Puedes revisar las opciones que ya llegaron. El orden puede cambiar cuando terminen las demás tiendas.</p>}
+        <StoreProgressList />
       </div>
     );
   if (status === 'error' && error)
     return (
       <div role="alert" className="card border-2 border-warn p-4">
         <p className="font-semibold text-warn-ink">{error.message}</p>
+        <StoreProgressList compact />
         {error.demoAvailable && criteria && (
           <button type="button" className="btn-secondary mt-3" onClick={() => void run({ query: criteria.query, budgetMax: criteria.budgetMax, preferences: criteria.preferences, demo: true })}>
             Probar el modo demostración (productos ficticios)
@@ -132,6 +160,13 @@ function SearchStatusBox() {
               {w.message}
             </p>
           ))}
+        {mode === 'firecrawl' && progress.length > 0 && (
+          <details className="card p-3">
+            <summary className="cursor-pointer font-semibold text-petrol">Tiendas revisadas en esta búsqueda ({progress.filter((p) => p.state === 'ok').length} de {progress.length} con resultados)</summary>
+            <StoreProgressList compact />
+            <p className="mt-2 text-sm text-slate-600">Los precios se leen de las listas de cada tienda. Antes de comprar, PAUSA te ofrece confirmarlos en la ficha del producto.</p>
+          </details>
+        )}
         {fetchedAt && (
           <p className="text-sm text-slate-600">
             Resultados consultados el {new Date(fetchedAt).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}

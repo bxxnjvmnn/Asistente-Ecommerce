@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeRisk } from '../src';
+import { analyzeRisk, checkDestination } from '../src';
 
 describe('PAUSA Protect', () => {
   it('detecta pago fuera de la plataforma', () => {
@@ -61,5 +61,27 @@ describe('PAUSA Protect', () => {
   it('nunca entrega porcentajes de probabilidad', () => {
     const r = analyzeRisk({ text: 'transfiéreme a mi cuenta rut' });
     expect(JSON.stringify(r)).not.toMatch(/\d+\s?%/);
+  });
+});
+
+describe('Revisión del destino antes de abrir la tienda', () => {
+  const base = { sourceType: 'firecrawl' as const, merchant: { id: 'falabella', name: 'Falabella', domain: 'falabella.com', isMarketplace: true } };
+  it('dominio oficial del comercio: se indica el dominio que debe verse', () => {
+    const r = checkDestination({ ...base, productUrl: 'https://www.falabella.com/falabella-cl/product/123/x/123' });
+    expect(r).toMatchObject({ level: 'ok', domain: 'falabella.com' });
+    expect(r.tips.join(' ')).toMatch(/nunca te pedirá contraseñas/);
+  });
+  it('el enlace lleva a otro comercio distinto del indicado', () => {
+    expect(checkDestination({ ...base, productUrl: 'https://www.paris.cl/x-123456.html' }).level).toBe('warn');
+  });
+  it('dominio que imita una marca o esconde el destino: no se ofrece abrir', () => {
+    expect(checkDestination({ ...base, productUrl: 'https://falabella-ofertas.shop/p/1' }).level).toBe('block');
+    expect(checkDestination({ ...base, productUrl: 'https://www.falabella.com@estafa.cl/p/1' }).level).toBe('block');
+    expect(checkDestination({ ...base, productUrl: null }).level).toBe('block');
+  });
+  it('comercio desconocido: se advierte sin acusar fraude', () => {
+    const r = checkDestination({ ...base, merchant: { id: 'tiendax', name: 'tiendax.cl', domain: 'tiendax.cl', isMarketplace: null }, productUrl: 'https://tiendax.cl/producto/1' });
+    expect(r.level).toBe('warn');
+    expect(r.findings.join(' ')).toMatch(/no significa que sea un fraude/);
   });
 });

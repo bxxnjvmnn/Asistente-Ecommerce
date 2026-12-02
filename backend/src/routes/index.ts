@@ -1,4 +1,4 @@
-import { analyzeRisk, ProtectRequestSchema, SearchRequestSchema, type HealthResponse, type SearchRequest, type SearchStreamEvent } from '@pausa/shared';
+import { analyzeRisk, PriceCheckRequestSchema, ProtectRequestSchema, SearchRequestSchema, type PriceCheckRequest, type HealthResponse, type SearchRequest, type SearchStreamEvent } from '@pausa/shared';
 import { Router, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import type { AppConfig } from '../config';
@@ -7,10 +7,13 @@ import { validateBody } from '../middleware/errors';
 import type { DemoProvider } from '../services/demo/demoProvider';
 import { SearchError } from '../services/search/providers';
 import type { SearchService } from '../services/search/searchService';
+import type { PriceCheckService } from '../services/verify/priceCheckService';
 
 export interface RouteDeps {
   config: AppConfig;
   search: SearchService;
+  /** null en modo demostración o sin API Key: no hay fichas reales que confirmar. */
+  priceCheck: PriceCheckService | null;
   guides: GuideRegistry;
   demo: DemoProvider;
   firecrawlConfigured: boolean;
@@ -82,17 +85,44 @@ export function createRouter(deps: RouteDeps): Router {
         emit: {
           status: (stage, message) => send({ type: 'status', stage, message }),
           product: (product) => send({ type: 'product', product }),
+          planned: (pages) => send({ type: 'planned', pages }),
+          source: (source, productCount) => send({ type: 'source', source, productCount }),
         },
       });
       send({ type: 'done', response });
     } catch (err) {
-      if (err instanceof SearchError) send({ type: 'error', code: err.code, message: err.message, demoAvailable: err.demoAvailable });
-      else {
+      if (err instanceof SearchError) {
+        if (err.detail) console.warn(`[pausa] búsqueda fallida (${err.code}): ${err.detail}`);
+        send({ type: 'error', code: err.code, message: err.message, demoAvailable: err.demoAvailable });
+      } else {
         console.error('[pausa] error en búsqueda:', err instanceof Error ? err.message : err);
         send({ type: 'error', code: 'internal_error', message: 'Ocurrió un error inesperado en la búsqueda.', demoAvailable: true });
       }
     } finally {
       res.end();
+    }
+  });
+
+  // Cada confirmación nueva consume 1 crédito: límite propio por IP.
+  const priceCheckLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: deps.config.searchRateLimitPerMinute * 2,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: { code: 'rate_limited', message: 'Hiciste muchas confirmaciones seguidas. Espera un minuto e intenta de nuevo.' } },
+  });
+
+  /** Confirma el precio en la ficha individual (solo comercios conocidos, solo fichas de producto). */
+  r.post('/products/verify-price', priceCheckLimiter, validateBody(PriceCheckRequestSchema), async (_req, res, next) => {
+    if (!deps.priceCheck) {
+      res.status(409).json({ error: { code: 'demo_mode', message: 'En el modo demostración los productos y precios son ficticios: no hay una ficha real que confirmar.' } });
+      return;
+    }
+    const ctrl = abortOnClose(res);
+    try {
+      res.json(await deps.priceCheck.check(res.locals.body as PriceCheckRequest, ctrl.signal));
+    } catch (err) {
+      next(err);
     }
   });
 

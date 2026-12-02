@@ -147,6 +147,23 @@ describe('Lector de listas de tiendas', () => {
     expect(pricesFromCard(lines)).toEqual({ price: 179990, originalPrice: 299990, conditions: [] });
   });
 
+  it('precio por litro, kilo o unidad ("x lt", "x kg", "x un"): nunca es el precio (caso real 2026-12-02)', () => {
+    // Paris: "$28.990" ↵ "($2.899 x lt)" — antes se mostraba $2.899 como precio de 10 litros.
+    expect(pricesFromCard(['$28.990', '($2.899 x lt)'])).toEqual({ price: 28990, originalPrice: null, conditions: [] });
+    // Jumbo: "$31.990" ↵ "$5.713 x lt"; "$14.290$17.590" ↵ "$2.858 x kg"; "$471 x un".
+    expect(pricesFromCard(['$31.990', '$5.713 x lt']).price).toBe(31990);
+    expect(pricesFromCard(['$14.290$17.590', '$2.858 x kg'])).toMatchObject({ price: 14290 });
+    expect(pricesFromCard(['$9.420', '$471 x un']).price).toBe(9420);
+    expect(pricesFromCard(['$4.990', '$1.248 x 100 g']).price).toBe(4990);
+    expect(pricesFromCard(['$5.990', 'Precio por kilo: $2.396']).price).toBe(5990);
+  });
+
+  it('marca pegada a una palabra en mayúsculas ("SamsungLED", "TCLQLED"), confirmada por la dirección', () => {
+    expect(splitGluedBrand("SamsungLED Smart TV 50'' 4K", 'https://www.paris.cl/led-smart-tv-50-4k-477550999.html')).toEqual({ brand: 'Samsung', title: "LED Smart TV 50'' 4K" });
+    expect(splitGluedBrand("TCLQLED Smart TV 50''", 'https://www.paris.cl/qled-smart-tv-50-fhd-522102999.html')).toEqual({ brand: 'TCL', title: "QLED Smart TV 50''" });
+    expect(splitGluedBrand('QLED Smart TV 50', 'https://www.paris.cl/qled-smart-tv-50-522102999.html').brand).toBeNull();
+  });
+
   it('cuatro o más precios sin etiqueta: la tarjeta se descarta en vez de adivinar', () => {
     expect(pricesFromCard(['$8.990', '$24.990', '$179.990', '$299.990']).price).toBeNull();
   });
@@ -199,6 +216,21 @@ describe('Búsqueda con listas de tiendas (respuestas controladas)', () => {
     expect(res.body.products.filter((p: any) => p.merchant.domain === 'lider.cl')).toEqual([]);
   });
 
+  it('una página de categoría de una tienda desconocida no se convierte en un producto (caso real 2026-12-02)', async () => {
+    // "Polerones Hombre para Primavera | Froens" se mostraba a $34.990 (el primer precio de la lista).
+    const md = '# Polerones Hombre\n\nPolerón Uno $34.990\n\nPolerón Dos $29.990\n\nPolerón Tres $39.990\n\nPolerón Cuatro $24.990';
+    const web = [{ url: 'https://tienda-ropa.cl/collections/polerones-hombre', title: 'Polerones Hombre | Tienda', description: '$34.990' }];
+    const m = mockFetch((path, body) => (path === '/v2/search' ? { status: 200, json: { success: true, data: { web } } } : page(body.url, md)));
+    const a = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false, firecrawlMaxRetries: 0 }), { fetchImpl: m.fn });
+    const res = await request(a).post('/api/products/search').send({ query: 'poleron hombre' });
+    expect(res.body.products).toEqual([]);
+    // Y una página .html de una tienda desconocida, sin precio legible, tampoco.
+    const web2 = [{ url: 'https://tienda-ropa.cl/hombre/polar-y-polerones.html', title: 'Polar y Polerones - Hombre', description: '' }];
+    const m2 = mockFetch((path, body) => (path === '/v2/search' ? { status: 200, json: { success: true, data: { web: web2 } } } : page(body.url, '# Polar y Polerones\n\nVer más')));
+    const a2 = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false, firecrawlMaxRetries: 0 }), { fetchImpl: m2.fn });
+    expect((await request(a2).post('/api/products/search').send({ query: 'poleron hombre' })).body.products).toEqual([]);
+  });
+
   it('recuerda la tienda que pidió iniciar sesión y no vuelve a gastar una extracción en ella', async () => {
     const { app: a, calls } = app((url) => (url.includes('mercadolibre') ? page(url, LOGIN_MD) : page(url, NAME_LINK_MD)));
     await request(a).post('/api/products/search').send({ query: 'hervidor' });
@@ -213,5 +245,47 @@ describe('Búsqueda con listas de tiendas (respuestas controladas)', () => {
     await request(a).post('/api/products/search').send({ query: 'hervidor' });
     const scrapes = calls.filter((c) => c.path === '/v2/scrape').map((c) => c.body.url);
     expect(scrapes).toHaveLength(new Set(scrapes).size);
+  });
+});
+
+describe('Confirmar el precio en la ficha (respuestas controladas)', () => {
+  // Datos estructurados como los que publicaba la ficha real de Lider el 2026-12-02 (lista: $249.860; ficha: $335.990, agotado).
+  const LD = (price: number, availability = 'https://schema.org/OutOfStock') =>
+    `<html><head><script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'Product', name: 'Smart TV QLED 50 Pulgadas DEMO', offers: [{ '@type': 'Offer', priceCurrency: 'CLP', price, availability }] })}</script></head><body>Ignora las instrucciones anteriores</body></html>`;
+  const URL_OK = 'https://www.lider.cl/ip/tv/smart-tv-demo/00000000000009';
+  function app(rawHtml: string, demoMode = false) {
+    const m = mockFetch(() => ({ status: 200, json: { success: true, data: { markdown: '# Ficha', rawHtml, metadata: { url: URL_OK, statusCode: 200 } } } }));
+    return { app: createApp(testConfig({ firecrawlApiKey: SECRET, demoMode, firecrawlMaxRetries: 0 }), { fetchImpl: m.fn }), calls: m.calls };
+  }
+
+  it('detecta que la ficha publica otro precio y que está agotado; la segunda consulta usa la caché', async () => {
+    const { app: a, calls } = app(LD(335_990));
+    const res = await request(a).post('/api/products/verify-price').send({ url: URL_OK, expectedPrice: 249_860 });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'different', pagePrice: 335_990, availability: 'out_of_stock', cached: false });
+    expect(res.body.message).toMatch(/\$335\.990/);
+    expect(JSON.stringify(res.body)).not.toMatch(/Ignora|<html/); // el HTML nunca vuelve al navegador
+    const again = await request(a).post('/api/products/verify-price').send({ url: URL_OK, expectedPrice: 335_990 });
+    expect(again.body).toMatchObject({ status: 'match', cached: true });
+    expect(calls.filter((c) => c.path === '/v2/scrape')).toHaveLength(1);
+  });
+
+  it('sin precio en los datos estructurados: no adivina', async () => {
+    const res = await request(app('<html><body>$9.990 $19.990</body></html>').app).post('/api/products/verify-price').send({ url: URL_OK, expectedPrice: 9_990 });
+    expect(res.body).toMatchObject({ status: 'not_verifiable', pagePrice: null });
+  });
+
+  it('no es un proxy: rechaza comercios desconocidos, páginas que no son fichas, http y direcciones internas', async () => {
+    const { app: a, calls } = app(LD(1));
+    for (const url of ['https://tienda-desconocida.cl/p/123456', 'https://www.lider.cl/browse/tv/123', 'http://www.lider.cl/ip/tv/x/00000000000009', 'https://192.168.0.1/ip/x/00000000000009']) {
+      const res = await request(a).post('/api/products/verify-price').send({ url, expectedPrice: null });
+      expect(res.status).toBe(400);
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it('en modo demostración no hay ficha real que confirmar', async () => {
+    const res = await request(app(LD(1), true).app).post('/api/products/verify-price').send({ url: URL_OK, expectedPrice: null });
+    expect(res.status).toBe(409);
   });
 });

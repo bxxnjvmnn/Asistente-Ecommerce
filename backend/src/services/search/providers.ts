@@ -9,6 +9,10 @@ import type { ProductResult, SearchMode, SearchRequest, SearchSource, SearchWarn
 export interface SearchEmitter {
   status(stage: 'searching' | 'reviewing' | 'found', message: string): void;
   product(p: ProductResult): void;
+  /** Páginas de tiendas que se van a revisar (estado real, no un porcentaje estimado). */
+  planned?(pages: { url: string; merchantName: string }[]): void;
+  /** Una página terminó de revisarse (bien, con error u omitida). */
+  source?(source: SearchSource, productCount: number): void;
 }
 
 export interface ProviderContext {
@@ -35,9 +39,11 @@ export class SearchError extends Error {
     message: string,
     public readonly httpStatus: number,
     public readonly demoAvailable: boolean,
+    /** Detalle técnico para registros del servidor (nunca se envía al navegador). */
+    public readonly detail: string | null = null,
   ) {
     super(message);
   }
 }
 
-export const noopEmitter: SearchEmitter = { status() {}, product() {} };
+export const noopEmitter: SearchEmitter = { status() {}, product() {}, planned() {}, source() {} };

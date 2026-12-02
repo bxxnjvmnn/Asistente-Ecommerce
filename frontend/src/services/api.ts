@@ -2,6 +2,7 @@ import type {
   ApiError,
   GuideSummary,
   HealthResponse,
+  PriceCheckResponse,
   ProductResult,
   RetailGuide,
   RiskAnalysis,
@@ -109,4 +110,13 @@ export async function analyzeMessage(input: { text?: string; url?: string }): Pr
 
 export async function getDemoProduct(id: string): Promise<ProductResult> {
   return json(await fetch(`${BASE}/demo/products/${encodeURIComponent(id)}`));
+}
+
+/** Confirma el precio en la ficha de la tienda (solo búsqueda real; 1 crédito por ficha nueva). */
+export async function verifyPrice(url: string, expectedPrice: number | null, signal?: AbortSignal): Promise<PriceCheckResponse> {
+  try {
+    return await json(await fetch(`${BASE}/products/verify-price`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url, expectedPrice }), signal }));
+  } catch (err) {
+    networkError(err);
+  }
 }

@@ -88,6 +88,7 @@ export type FirecrawlProduct = z.infer<typeof FirecrawlProductSchema>;
 const ScrapeDataSchema = z
   .object({
     markdown: z.string().nullish(),
+    rawHtml: z.string().nullish(),
     product: z.unknown().nullish(),
     metadata: z
       .object({
@@ -200,7 +201,11 @@ export class FirecrawlClient {
     return Array.isArray(data) ? data : (data.web ?? []);
   }
 
-  async scrape(url: string, opts: { productFormat: boolean }, signal?: AbortSignal): Promise<FirecrawlScrapeData> {
+  /**
+   * `rawHtml` se pide solo para confirmar precios: el servidor lee los datos estructurados (JSON-LD)
+   * de la ficha y descarta el HTML (nunca se reenvía al navegador).
+   */
+  async scrape(url: string, opts: { productFormat: boolean; rawHtml?: boolean }, signal?: AbortSignal): Promise<FirecrawlScrapeData> {
     const body = (formats: string[]) => ({
       url,
       formats,
@@ -212,11 +217,12 @@ export class FirecrawlClient {
     });
     let json: unknown;
     try {
-      json = await this.post('/v2/scrape', body(opts.productFormat ? ['markdown', 'product'] : ['markdown']), signal, false);
+      const base = opts.rawHtml ? ['markdown', 'rawHtml'] : ['markdown'];
+      json = await this.post('/v2/scrape', body(opts.productFormat ? [...base, 'product'] : base), signal, false);
     } catch (err) {
       // Si la cuenta o la versión de la API no acepta el formato "product", reintentamos solo con markdown.
       if (opts.productFormat && err instanceof FirecrawlError && err.code === 'bad_request') {
-        json = await this.post('/v2/scrape', body(['markdown']), signal, false);
+        json = await this.post('/v2/scrape', body(opts.rawHtml ? ['markdown', 'rawHtml'] : ['markdown']), signal, false);
       } else throw err;
     }
     const parsed = ScrapeResponseSchema.safeParse(json);

@@ -1,12 +1,12 @@
-import { analyzeRisk, formatCLP } from '@pausa/shared';
-import { ExternalLink, Info, LayoutList, PictureInPicture2, ShieldCheck } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { checkDestination, formatCLP, type PriceCheckResponse } from '@pausa/shared';
+import { AlertTriangle, BadgeCheck, ExternalLink, Info, LayoutList, Loader2, PictureInPicture2, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Dialog } from '../../components/Dialog';
-import { getGuide } from '../../services/api';
+import { ApiRequestError, getGuide, verifyPrice } from '../../services/api';
+import { useSearch } from '../../store/search';
 import { useGuide } from '../../store/guide';
 import { useUi } from '../../store/ui';
-import { RiskResult } from '../fraud-protection/RiskResult';
 import { announce } from '../voice/speech';
 import { isPipSupported, openPipWindow, usePip } from './pip';
 
@@ -26,7 +26,28 @@ export function BuyDialog() {
   const navigate = useNavigate();
   const supported = isPipSupported();
 
-  const risk = useMemo(() => (product?.productUrl && product.sourceType !== 'demo' ? analyzeRisk({ url: product.productUrl }) : null), [product]);
+  // Revisión del destino (dominio oficial del comercio) antes de ofrecer abrir la tienda.
+  const destination = useMemo(() => (product ? checkDestination(product) : null), [product]);
+  const [confirmedWarn, setConfirmedWarn] = useState(false);
+  useEffect(() => setConfirmedWarn(false), [product?.id]);
+  const priceCheck = useSearch((s) => (product ? s.priceChecks[product.id] : undefined));
+  const [checking, setChecking] = useState(false);
+  const [checkErr, setCheckErr] = useState<string | null>(null);
+
+  async function confirmPrice() {
+    if (!product?.productUrl) return;
+    setChecking(true);
+    setCheckErr(null);
+    try {
+      const r: PriceCheckResponse = await verifyPrice(product.productUrl, product.price);
+      useSearch.getState().applyPriceCheck(product.id, r);
+      announce(r.message);
+    } catch (e) {
+      setCheckErr(e instanceof ApiRequestError ? e.message : 'No pudimos confirmar el precio. Revísalo en la tienda antes de pagar.');
+    } finally {
+      setChecking(false);
+    }
+  }
   const assistantReady = guide.active && guide.product?.id === product?.id;
 
   async function activate(mode: 'pip' | 'inline' | 'window') {
@@ -62,12 +83,55 @@ export function BuyDialog() {
           </span>
         </p>
 
-        {risk && risk.level !== 'none_detected' && <RiskResult analysis={risk} compact />}
-        {risk && risk.level === 'none_detected' && (
-          <p className="flex items-start gap-2 text-slate-700">
-            <ShieldCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-teal-dark" />
-            No vimos señales de riesgo en el enlace. Esto no certifica a la tienda ni al vendedor.
-          </p>
+        {destination && (
+          <section aria-labelledby="destino-titulo" className={`rounded-2xl border-2 p-3 ${destination.level === 'ok' ? 'border-teal-dark/30' : 'border-warn'}`}>
+            <h3 id="destino-titulo" className="flex items-center gap-2 font-bold text-petrol">
+              {destination.level === 'ok' ? <ShieldCheck aria-hidden className="h-5 w-5 text-teal-dark" /> : <AlertTriangle aria-hidden className="h-5 w-5 text-warn-ink" />}
+              Antes de abrir la tienda
+            </h3>
+            <ul className="mt-1 space-y-1">
+              {destination.findings.map((f) => (
+                <li key={f} className={destination.level === 'ok' ? '' : 'text-warn-ink'}>{f}</li>
+              ))}
+              {destination.domain && destination.level !== 'block' && product.sourceType !== 'demo' && (
+                <li>
+                  En la barra de direcciones debe aparecer <strong>{destination.domain}</strong>.
+                </li>
+              )}
+            </ul>
+            <details className="mt-2">
+              <summary className="cursor-pointer font-semibold text-teal-dark">Recomendaciones para comprar seguro</summary>
+              <ul className="mt-1 list-inside list-disc space-y-1 text-slate-700">
+                {destination.tips.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </details>
+            <p className="mt-2 text-sm text-slate-600">Esta revisión no certifica a la tienda ni al vendedor.</p>
+          </section>
+        )}
+
+        {product.sourceType === 'firecrawl' && product.productUrl && (
+          <section aria-labelledby="precio-titulo" className="card p-4">
+            <h3 id="precio-titulo" className="font-bold text-petrol">Precio</h3>
+            <p className="text-slate-700">
+              PAUSA leyó {product.price !== null ? formatCLP(product.price) : 'este producto'} en la lista de la tienda. A veces la ficha del producto tiene otro precio o dice que está agotado.
+            </p>
+            {priceCheck ? (
+              <p role="status" className={`mt-2 flex items-start gap-2 rounded-2xl p-3 ${priceCheck.status === 'match' ? 'bg-ok/10' : 'bg-warn/10 text-warn-ink'}`}>
+                {priceCheck.status === 'match' ? <BadgeCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-ok" /> : <AlertTriangle aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />}
+                <span>
+                  {priceCheck.message} <span className="text-sm">(revisado el {new Date(priceCheck.checkedAt).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })})</span>
+                </span>
+              </p>
+            ) : (
+              <button type="button" className="btn-secondary mt-2 w-full" onClick={() => void confirmPrice()} disabled={checking}>
+                {checking ? <Loader2 aria-hidden className="h-5 w-5 animate-spin" /> : <BadgeCheck aria-hidden className="h-5 w-5" />}
+                {checking ? 'Revisando la ficha…' : 'Confirmar precio en la ficha de la tienda'}
+              </button>
+            )}
+            {checkErr && <p role="alert" className="mt-2 text-warn-ink">{checkErr}</p>}
+          </section>
         )}
 
         <ol className="space-y-4">
@@ -99,7 +163,13 @@ export function BuyDialog() {
           <li className="card p-4">
             <p className="text-lg font-bold text-petrol">2. Abrir tienda</p>
             <p className="text-slate-700">Mantén abierta esta pestaña de PAUSA. Para volver, toca la pestaña de PAUSA en la parte superior del navegador.</p>
-            {product.productUrl ? (
+            {destination?.level === 'block' ? (
+              <p className="mt-2 font-semibold text-warn-ink">PAUSA no ofrece abrir este enlace. Si quieres comprar este producto, busca la tienda escribiendo tú mismo su dirección.</p>
+            ) : destination?.level === 'warn' && !confirmedWarn ? (
+              <button type="button" className="btn-secondary mt-3 w-full" onClick={() => setConfirmedWarn(true)}>
+                Leí la advertencia y quiero continuar
+              </button>
+            ) : product.productUrl ? (
               <a
                 href={product.productUrl}
                 target="_blank"

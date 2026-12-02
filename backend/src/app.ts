@@ -9,6 +9,7 @@ import { DemoProvider } from './services/demo/demoProvider';
 import { FirecrawlClient } from './services/firecrawl/client';
 import { FirecrawlProvider } from './services/firecrawl/firecrawlProvider';
 import { SearchService } from './services/search/searchService';
+import { PriceCheckService } from './services/verify/priceCheckService';
 
 export interface AppOverrides {
   fetchImpl?: typeof fetch;
@@ -32,6 +33,7 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
       })
     : null;
   const search = new SearchService({ firecrawl, demo, demoMode: config.demoMode, cacheTtlSeconds: config.cacheTtlSeconds });
+  const priceCheck = client.configured && !config.demoMode ? new PriceCheckService(client, config.cacheTtlSeconds) : null;
 
   const app = express();
   app.disable('x-powered-by');
@@ -46,7 +48,7 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
   app.use(cors({ origin: [config.frontendUrl], methods: ['GET', 'POST'], maxAge: 600 }));
   app.use(express.json({ limit: '16kb' }));
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false }));
-  app.use('/api', createRouter({ config, search, guides: new GuideRegistry(), demo, firecrawlConfigured: client.configured }));
+  app.use('/api', createRouter({ config, search, priceCheck, guides: new GuideRegistry(), demo, firecrawlConfigured: client.configured }));
   app.use(notFound);
   app.use(errorHandler);
   return app;

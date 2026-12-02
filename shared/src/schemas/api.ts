@@ -57,6 +57,10 @@ export type SearchResponse = z.infer<typeof SearchResponseSchema>;
 export type SearchStreamEvent =
   | { type: 'status'; stage: 'searching' | 'reviewing' | 'found'; message: string }
   | { type: 'product'; product: z.infer<typeof ProductResultSchema> }
+  /** Páginas de tiendas que se revisarán en esta búsqueda. */
+  | { type: 'planned'; pages: { url: string; merchantName: string }[] }
+  /** Resultado de una página apenas termina (las demás pueden seguir en curso). */
+  | { type: 'source'; source: SearchSource; productCount: number }
   | { type: 'done'; response: SearchResponse }
   | { type: 'error'; code: string; message: string; demoAvailable: boolean };
 
