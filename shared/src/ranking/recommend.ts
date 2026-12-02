@@ -187,7 +187,11 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
     let score = (need * w.need + price * w.price + features * w.features + shipping * w.shipping + easeScore * w.ease) / total;
     if (withinBudget === null && criteria.budgetMax !== null) score *= 0.85;
 
-    const top = reasons.slice(0, 2);
+    // Las razones ligadas a lo que la persona pidió van primero.
+    const wantsEase = Boolean(criteria.preferences.easyToUse || criteria.preferences.largeText || criteria.preferences.physicalButtons);
+    const priority = (r: string) =>
+      r.includes('presupuesto') ? 0 : r.startsWith('cuenta con') ? 1 : wantsEase && r.startsWith('la tienda menciona') ? 1 : criteria.preferences.homeDelivery && r.includes('despacho') ? 2 : 3;
+    const top = [...reasons].sort((a, b) => priority(a) - priority(b)).slice(0, 2);
     const explanation = excludedReason
       ? `No la recomendamos como primera opción: ${excludedReason}`
       : top.length

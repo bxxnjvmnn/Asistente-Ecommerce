@@ -87,3 +87,13 @@ describe('orden, filtros y agrupación', () => {
     expect(dedupeProducts([p1, p2])).toHaveLength(1);
   });
 });
+
+describe('prioridad de la explicación', () => {
+  it('con "fácil de usar" menciona primero la evidencia de facilidad de uso', () => {
+    const p = make({ id: 'e', title: 'Lavadora 8 kg', price: 250_000, shippingCost: 0, features: ['Panel con perilla y botones físicos'], availability: 'in_stock' });
+    const q = make({ id: 'f', title: 'Lavadora 7 kg', price: 200_000, availability: 'in_stock' });
+    const r = rankProducts([p, q], { query: 'lavadora', budgetMax: 300_000, requiredFeatures: [], preferences: { easyToUse: true } });
+    const e = r.find((x) => x.product.id === 'e')!;
+    expect(e.explanation).toMatch(/presupuesto y la tienda menciona botones físicos/);
+  });
+});
