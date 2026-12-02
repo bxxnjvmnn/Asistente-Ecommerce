@@ -1,4 +1,4 @@
-import { analyzeRisk, categoryLabel, CONFIRM_LABEL, formatCLP, formatDateTime, formatShipping, groupSameProduct, UNKNOWN_LABEL } from '@pausa/shared';
+import { analyzeRisk, categoryLabel, CONFIRM_LABEL, formatCLP, formatDateTime, formatShipping, groupFor, UNKNOWN_LABEL } from '@pausa/shared';
 import { ExternalLink, ShoppingCart } from 'lucide-react';
 import { useMemo } from 'react';
 import { Dialog } from '../../components/Dialog';
@@ -22,11 +22,8 @@ export function ProductDetailsDialog() {
   const { details: p, close, openBuy } = useUi();
   const products = useSearch((s) => s.products);
 
-  const otherOffers = useMemo(() => {
-    if (!p) return [];
-    const g = groupSameProduct(products).find((x) => x.key === p.canonicalKey);
-    return g ? g.offers.filter((o) => o.id !== p.id) : [];
-  }, [p, products]);
+  const group = useMemo(() => (p ? groupFor(products, p.id) : null), [p, products]);
+  const otherOffers = group ? group.offers.filter((o) => o.id !== p?.id) : [];
   // Revisión de señales de riesgo SEPARADA de la recomendación comercial.
   const risk = useMemo(() => (p?.productUrl && p.sourceType !== 'demo' ? analyzeRisk({ url: p.productUrl }) : null), [p]);
 
@@ -79,12 +76,18 @@ export function ProductDetailsDialog() {
       {otherOffers.length > 0 && (
         <section className="mt-6">
           <h3 className="text-lg font-bold text-petrol">El mismo producto en otras tiendas</h3>
-          <p className="text-sm text-slate-600">Agrupado por marca y modelo coincidentes.</p>
+          <p className="text-sm text-slate-600">
+            Coinciden: {group?.basis.join(', ')}.
+            {group?.unverified.length ? ` No todas las tiendas informan: ${group.unverified.join(', ')}. Confírmalo en la ficha.` : ''}
+          </p>
           <ul className="mt-2 space-y-2">
             {otherOffers.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-cloud p-3">
                 <span>
                   <strong>{o.merchant.name}</strong> · {o.price !== null ? formatCLP(o.price) : 'precio no informado'}
+                  {o.price !== null && p.price !== null && o.price !== p.price && (
+                    <span className="text-slate-700"> ({o.price < p.price ? `${formatCLP(p.price - o.price)} menos` : `${formatCLP(o.price - p.price)} más`} que en {p.merchant.name})</span>
+                  )}
                 </span>
                 <button type="button" className="btn-secondary !min-h-11" onClick={() => openBuy(o)}>
                   Comprar aquí con ayuda

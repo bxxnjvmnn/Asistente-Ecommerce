@@ -5,6 +5,7 @@ import { CategoryIcon } from '../features/search/CategoryIcon';
 import { ProductCard } from '../features/search/ProductCard';
 import { useRanked } from '../features/recommendations/useRanked';
 import { MicButton } from '../features/voice/VoiceControls';
+import { StoreProgressList } from '../features/search/StoreProgressList';
 import { usePreferences } from '../store/preferences';
 import { useSearch } from '../store/search';
 import { useUi } from '../store/ui';
@@ -126,9 +127,12 @@ export function ExplorePage() {
       )}
 
       {status === 'loading' && (
-        <p role="status" aria-live="polite" className="card flex items-center gap-3 p-4 font-semibold text-petrol">
-          <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> {statusMessage}… {products.length > 0 && `(${products.length} encontrados hasta ahora)`}
-        </p>
+        <div className="card p-4">
+          <p role="status" aria-live="polite" className="flex items-center gap-3 font-semibold text-petrol">
+            <Loader2 aria-hidden className="h-6 w-6 animate-spin" /> {statusMessage}… {products.length > 0 && `(${products.length} encontrados hasta ahora)`}
+          </p>
+          <StoreProgressList compact />
+        </div>
       )}
 
       {products.length > 0 && (
@@ -218,7 +222,11 @@ export function ExplorePage() {
                       <h3 className="text-lg font-bold">{g.title}</h3>
                       <p className="text-slate-700">
                         En {g.merchantCount} tiendas · {g.minPrice !== null ? `desde ${formatCLP(g.minPrice)}` : 'precios no informados'}
-                        {g.maxPrice !== null && g.minPrice !== null && g.maxPrice !== g.minPrice ? ` hasta ${formatCLP(g.maxPrice)}` : ''}
+                        {g.maxPrice !== null && g.minPrice !== null && g.maxPrice !== g.minPrice ? ` hasta ${formatCLP(g.maxPrice)} (diferencia de ${formatCLP(g.maxPrice - g.minPrice)})` : ''}
+                      </p>
+                      <p className="text-sm text-slate-600">
+                        Por qué creemos que es el mismo producto: {g.basis.join(', ')}.
+                        {g.unverified.length ? ` No todas las tiendas informan: ${g.unverified.join(', ')}. Confírmalo en la ficha antes de comprar.` : ''}
                       </p>
                       <table className="mt-3 w-full text-left">
                         <caption className="sr-only">Ofertas de {g.title}</caption>
@@ -234,7 +242,12 @@ export function ExplorePage() {
                           {g.offers.map((o) => (
                             <tr key={o.id} className="border-b border-slate-100">
                               <td className="py-2 font-semibold">{o.merchant.name}</td>
-                              <td>{formatCLP(o.price)}</td>
+                              <td>
+                                {formatCLP(o.price)}
+                                {o.priceConditions.some((c) => c.requiresStoreCard && c.price !== null) && (
+                                  <span className="block text-sm text-slate-600">Precio con condición (suele exigir la tarjeta de la tienda): {formatCLP(o.priceConditions.find((c) => c.requiresStoreCard && c.price !== null)!.price)}</span>
+                                )}
+                              </td>
                               <td>{o.shippingCost === 0 ? 'Gratis' : o.shippingCost !== null ? formatCLP(o.shippingCost) : 'No informado'}</td>
                               <td className="text-right">
                                 <button type="button" className="btn-ghost !min-h-11" onClick={() => openBuy(o)}>
@@ -249,7 +262,7 @@ export function ExplorePage() {
                   ))}
                 </ul>
               ) : (
-                <p className="card p-4">No encontramos el mismo modelo en más de una tienda en estos resultados. Solo agrupamos cuando marca y modelo coinciden.</p>
+                <p className="card p-4">No encontramos el mismo modelo en más de una tienda en estos resultados. Solo agrupamos cuando coinciden identificadores verificables (marca y código de modelo, o línea y capacidad) y no hay diferencias de variante como color, tamaño o capacidad.</p>
               )
             ) : filtered.length ? (
               <ol className="grid list-none gap-5 md:grid-cols-2 xl:grid-cols-3">
