@@ -33,6 +33,7 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
         scrapeConcurrency: config.scrapeConcurrency,
         useProductFormat: config.useProductFormat,
         maxAgeMs: config.firecrawlMaxAgeMs,
+        retail: config.retailSearch ? { limit: config.retailSearchLimit, concurrency: config.retailConcurrency, timeoutMs: config.retailTimeoutMs } : undefined,
         onStructured: (url, data) => priceCheck?.remember(url, data),
       })
     : null;

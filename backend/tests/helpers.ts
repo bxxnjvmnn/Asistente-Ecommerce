@@ -7,6 +7,8 @@ export function testConfig(over: Partial<AppConfig> = {}): AppConfig {
     demoMode: true,
     firecrawlMaxRetries: 0,
     firecrawlTimeoutMs: 2000,
+    // Las pruebas existentes cubren la búsqueda web; la búsqueda directa en cadenas tiene sus propias pruebas.
+    retailSearch: false,
     ...over,
   };
 }

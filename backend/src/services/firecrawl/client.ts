@@ -147,13 +147,13 @@ export class FirecrawlClient {
    * @param retryOnTimeout si es false, un tiempo agotado no se reintenta (una página lenta no debe
    *   duplicar la espera de toda la búsqueda; las demás tiendas siguen).
    */
-  private async post(path: string, body: unknown, signal?: AbortSignal, retryOnTimeout = true): Promise<unknown> {
+  private async post(path: string, body: unknown, signal?: AbortSignal, retryOnTimeout = true, timeoutMs = this.opts.timeoutMs): Promise<unknown> {
     if (!this.opts.apiKey) throw new FirecrawlError('not_configured', 'FIRECRAWL_API_KEY no está configurada');
     let attempt = 0;
     for (;;) {
       if (signal?.aborted) throw new FirecrawlError('aborted', 'Búsqueda cancelada');
       // Margen para que Firecrawl alcance a responder su propio 408 antes de cortar la conexión.
-      const timeout = AbortSignal.timeout(this.opts.timeoutMs + Math.min(5000, Math.round(this.opts.timeoutMs * 0.2)));
+      const timeout = AbortSignal.timeout(timeoutMs + Math.min(5000, Math.round(timeoutMs * 0.2)));
       const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
       try {
         const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
@@ -205,14 +205,15 @@ export class FirecrawlClient {
    * `rawHtml` se pide solo para confirmar precios: el servidor lee los datos estructurados (JSON-LD)
    * de la ficha y descarta el HTML (nunca se reenvía al navegador).
    */
-  async scrape(url: string, opts: { productFormat: boolean; rawHtml?: boolean; maxAgeMs?: number }, signal?: AbortSignal): Promise<FirecrawlScrapeData> {
+  async scrape(url: string, opts: { productFormat: boolean; rawHtml?: boolean; maxAgeMs?: number; /** Tiempo propio (p. ej. tiendas lentas). */ timeoutMs?: number }, signal?: AbortSignal): Promise<FirecrawlScrapeData> {
+    const timeoutMs = opts.timeoutMs ?? this.opts.timeoutMs;
     const body = (formats: string[]) => ({
       url,
       formats,
       // Firecrawl entrega por defecto copias de hasta 2 días; los precios cambian antes.
       ...(opts.maxAgeMs !== undefined ? { maxAge: opts.maxAgeMs } : {}),
       onlyMainContent: true,
-      timeout: this.opts.timeoutMs,
+      timeout: timeoutMs,
       location: { country: 'CL', languages: ['es-CL'] },
       blockAds: true,
       // Nunca enviamos cookies ni cabeceras de sesión del usuario.
@@ -220,11 +221,11 @@ export class FirecrawlClient {
     let json: unknown;
     try {
       const base = opts.rawHtml ? ['markdown', 'rawHtml'] : ['markdown'];
-      json = await this.post('/v2/scrape', body(opts.productFormat ? [...base, 'product'] : base), signal, false);
+      json = await this.post('/v2/scrape', body(opts.productFormat ? [...base, 'product'] : base), signal, false, timeoutMs);
     } catch (err) {
       // Si la cuenta o la versión de la API no acepta el formato "product", reintentamos solo con markdown.
       if (opts.productFormat && err instanceof FirecrawlError && err.code === 'bad_request') {
-        json = await this.post('/v2/scrape', body(opts.rawHtml ? ['markdown', 'rawHtml'] : ['markdown']), signal, false);
+        json = await this.post('/v2/scrape', body(opts.rawHtml ? ['markdown', 'rawHtml'] : ['markdown']), signal, false, timeoutMs);
       } else throw err;
     }
     const parsed = ScrapeResponseSchema.safeParse(json);

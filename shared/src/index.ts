@@ -7,6 +7,7 @@ export * from './brand';
 export * from './text';
 export * from './format';
 export * from './merchants';
+export * from './retailSearch';
 export * from './categories';
 export * from './query/numbers';
 export * from './query/parseQuery';

@@ -80,6 +80,7 @@ for (const query of queries) {
     verifyMs,
     checked: attempted.size,
     topBefore: before,
+    all: body.products.map((p) => `${p.merchant.name} · ${p.price ?? '—'} · ${p.title}`),
     topAfter: final.map((r) => ({ id: r.product.id, title: r.product.title, store: r.product.merchant.name, price: r.product.price, totalCost: r.totalCost, verification: r.verification?.state ?? (typeof checks[r.product.id] === 'string' ? checks[r.product.id] : 'sin revisar'), url: r.product.productUrl })),
     details: Object.fromEntries(Object.entries(checks).map(([id, c]) => [id, typeof c === 'string' ? c : { listingTitle: body.products.find((x) => x.id === id)?.title, listingPrice: body.products.find((x) => x.id === id)?.price, store: body.products.find((x) => x.id === id)?.merchant.name, status: c.status, pageFound: c.pageFound, pagePrices: c.pagePrices, availability: c.availability, pageTitle: c.pageTitle, pageModel: c.pageModel, pageSeller: c.pageSeller, cached: c.cached, state: verifications[id]?.state }])),
     sources: body.sources.map((s) => `${s.merchantName}: ${s.status}${s.durationMs !== null ? ` ${Math.round(s.durationMs / 100) / 10} s` : ''}${s.reason ? ` (${s.reason})` : ''}`),

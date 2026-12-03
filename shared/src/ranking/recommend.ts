@@ -1,6 +1,6 @@
 import { formatCLP } from '../format';
 import type { ProductResult } from '../schemas/product';
-import { normalizeText, tokenize } from '../text';
+import { normalizeText, sameTerm, tokenize } from '../text';
 import type { ProductVerification } from '../verify/assess';
 
 /**
@@ -97,15 +97,19 @@ function featureMatches(p: ProductResult, feature: string): boolean {
   return text.includes(f);
 }
 
+const OUTLIER_RATIO = 0.25;
+export const PRICE_OUTLIER_NOTICE = 'Su precio es mucho menor que el de las demás opciones de esta búsqueda. Revisa en la tienda que sea el producto completo y no un accesorio, un repuesto o un servicio.';
+
 function needScore(p: ProductResult, query: string): number {
   const q = tokenize(query);
   if (q.length === 0) return 0.5;
-  const titleTokens = new Set(tokenize(`${p.title} ${p.category ?? ''}`));
-  const allTokens = new Set(tokenize(productText(p)));
+  // Con sinónimos de las tiendas: "Smart TV 55''" cuenta como "televisor" (antes quedaba con necesidad 0).
+  const titleTokens = tokenize(`${p.title} ${p.category ?? ''}`);
+  const allTokens = tokenize(productText(p));
   let s = 0;
   for (const t of q) {
-    if (titleTokens.has(t)) s += 1;
-    else if (allTokens.has(t)) s += 0.5;
+    if (titleTokens.some((w) => sameTerm(t, w))) s += 1;
+    else if (allTokens.some((w) => sameTerm(t, w))) s += 0.5;
   }
   return Math.min(1, s / q.length);
 }
@@ -125,6 +129,11 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
   const prices = products.map((p) => p.price).filter((v): v is number => v !== null);
   const minP = prices.length ? Math.min(...prices) : 0;
   const maxP = prices.length ? Math.max(...prices) : 0;
+  // Precio muy por debajo del resto: en las tiendas reales suele ser un accesorio, un repuesto o un servicio
+  // ("Llave al muro lavadora" $16.990 entre lavadoras de $300.000; caso real 2026-12-03).
+  const sorted = [...prices].sort((a, b) => a - b);
+  const median = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0;
+  const isPriceOutlier = (v: number | null) => v !== null && sorted.length >= 5 && v < median * OUTLIER_RATIO;
 
   const ranked = products.map<RankedProduct>((p) => {
     const reasons: string[] = [];
@@ -150,7 +159,7 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
     let price = 0;
     if (p.price !== null) {
       price = maxP > minP ? 1 - (p.price - minP) / (maxP - minP) : 1;
-      if (prices.length > 1 && p.price === minP) reasons.push('es la opción más económica de esta búsqueda');
+      if (prices.length > 1 && p.price === minP && !isPriceOutlier(p.price)) reasons.push('es la opción más económica de esta búsqueda');
     }
 
     // Características pedidas.
@@ -208,6 +217,8 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
       notices.push('Según la tienda, es un producto reacondicionado o usado, no nuevo. Revisa su garantía.');
     }
     if (p.availability === 'unknown') missingInfo.push('Disponibilidad no informada por la tienda.');
+    const outlier = isPriceOutlier(p.price);
+    if (outlier) notices.push(PRICE_OUTLIER_NOTICE);
 
     const need = needScore(p, criteria.query);
     const breakdown = { need, price, features, shipping, ease: easeScore, availability };
@@ -226,7 +237,8 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
         : 'Coincide con lo que buscas, pero la tienda entrega poca información para compararla.';
 
     // Lo reacondicionado no se presenta como primera opción si la persona no lo pidió.
-    if (notices.length && !/reacondicionad|usad/.test(normalizeText(criteria.query))) score *= 0.85;
+    if (notices.some((n) => n !== PRICE_OUTLIER_NOTICE) && !/reacondicionad|usad/.test(normalizeText(criteria.query))) score *= 0.85;
+    if (outlier) score *= 0.6;
 
     const totalCost = p.price !== null && p.shippingCost !== null ? p.price + p.shippingCost : null;
     return { product: p, score: Math.round(score * 1000) / 1000, breakdown, withinBudget, reasons, missingInfo, excludedReason, notices, totalCost, verification, explanation };

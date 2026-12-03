@@ -114,3 +114,39 @@ describe('Diferencias en lenguaje sencillo (solo con datos de las tiendas)', () 
     expect(text).not.toMatch(/stock disponible|garantía/);
   });
 });
+
+describe('Precio muy por debajo del resto (caso real Sodimac, 2026-12-03)', () => {
+  const lavadoras = [
+    make({ id: 'l1', title: 'Lavadora Carga Superior 16 kg', price: 329_990, availability: 'in_stock' }),
+    make({ id: 'l2', title: 'Lavadora Automática 9 kg', price: 249_990, availability: 'in_stock' }),
+    make({ id: 'l3', title: 'Lavadora Frontal 10 kg', price: 399_990, availability: 'in_stock' }),
+    make({ id: 'l4', title: 'Lavadora 12 kg Inverter', price: 289_990, availability: 'in_stock' }),
+    make({ id: 'x', title: 'Llave al Muro Lavadora Mossini', price: 16_990, availability: 'in_stock' }),
+  ];
+
+  it('no queda primero, no se presenta como "la más económica" y lleva un aviso visible', () => {
+    const r = rankProducts(lavadoras, { query: 'lavadora', budgetMax: null, requiredFeatures: [], preferences: {} });
+    expect(r[0].product.id).not.toBe('x');
+    const x = r.find((v) => v.product.id === 'x')!;
+    expect(x.notices.join(' ')).toMatch(/mucho menor que el de las demás/);
+    expect(x.reasons).not.toContain('es la opción más económica de esta búsqueda');
+    expect(x.excludedReason).toBeNull(); // se avisa, no se oculta
+  });
+
+  it('con pocos precios no se aplica (no hay con qué comparar)', () => {
+    const r = rankProducts(lavadoras.slice(2), { query: 'lavadora', budgetMax: null, requiredFeatures: [], preferences: {} });
+    expect(r.find((v) => v.product.id === 'x')!.notices).toEqual([]);
+  });
+});
+
+describe('Necesidad con sinónimos de las tiendas', () => {
+  it('"Smart TV 55" cuenta como televisor igual que un título que dice "Televisor"', () => {
+    const tvs = [
+      make({ id: 'tv1', title: 'Televisor 50" UHD Caixun', price: 249_990 }),
+      make({ id: 'tv2', title: "LED Smart TV 55'' 4K Samsung", price: 249_990 }),
+    ];
+    const r = rankProducts(tvs, { query: 'televisor', budgetMax: null, requiredFeatures: [], preferences: {} });
+    expect(r.find((x) => x.product.id === 'tv2')!.breakdown.need).toBe(1);
+    expect(r[0].score).toBe(r[1].score);
+  });
+});

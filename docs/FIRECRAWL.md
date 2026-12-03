@@ -32,6 +32,10 @@ DEMO_MODE=false
 | `FIRECRAWL_PRODUCT_FORMAT` | `true` | Pide el formato estructurado `product` además de `markdown` |
 | `SEARCH_RATE_LIMIT_PER_MINUTE` | 12 | Búsquedas reales por minuto por IP (las de demostración no cuentan) |
 | `FIRECRAWL_MAX_AGE_MS` | 600000 (10 min) | Antigüedad máxima aceptada de la copia que Firecrawl guarda de una página de lista. **Sin este valor Firecrawl usa 2 días** ([documentación](https://docs.firecrawl.dev/features/fast-scraping)). La confirmación de fichas siempre pide una copia nueva (`maxAge: 0`) |
+| `RETAIL_SEARCH` | `true` | Busca directamente en el buscador de cada gran cadena (§2.3). `false` vuelve a la búsqueda web general |
+| `RETAIL_SEARCH_LIMIT` | 8 (1–8) | Cadenas consultadas como máximo por búsqueda |
+| `RETAIL_CONCURRENCY` | 4 (1–8) | Cadenas consultadas a la vez |
+| `RETAIL_TIMEOUT_MS` | 60000 | Tiempo máximo por cadena. Lider tarda 42–65 s; con 35000 la búsqueda termina antes, pero Lider casi siempre queda fuera |
 | `AUTO_VERIFY_TOP` | 3 (0–5) | Cuántas recomendaciones se confirman automáticamente en su ficha. 0 la desactiva |
 
 ## 2. Flujo de una búsqueda
@@ -112,6 +116,27 @@ Con Firecrawl configurado, apenas hay resultados el navegador confirma en su fic
 
 Un código de modelo **solo numérico** en la ficha (Hites publica su SKU interno, por ejemplo "963487001") no se compara como modelo: generaba un falso "otro producto".
 
+### 2.3 Búsqueda directa en las grandes cadenas (2026-12-03)
+
+Con `RETAIL_SEARCH=true` (por defecto), PAUSA **no le pregunta a un buscador web dónde hay televisores**: abre la página de resultados del **buscador interno de cada cadena**, como lo haría una persona en su sitio. Así la búsqueda muestra productos reales de las tiendas que la gente conoce.
+
+| Cadena | Dirección de búsqueda (verificada el 2026-12-03) |
+| --- | --- |
+| Falabella | `https://www.falabella.com/falabella-cl/search?Ntt={q}` |
+| Sodimac | `https://www.sodimac.cl/sodimac-cl/search?Ntt={q}` |
+| abc (ex abcdin; La Polar redirige aquí) | `https://www.abc.cl/Busqueda/?q={q}` |
+| Paris | `https://www.paris.cl/search/?q={q}` |
+| Ripley | `https://simple.ripley.cl/search/{q}` |
+| Easy | `https://www.easy.cl/search/{q}` |
+| Hites | `https://www.hites.com/search?q={q}` |
+| Lider | `https://www.lider.cl/search?q={q}` |
+
+- **Según la categoría** (`shared/src/retailSearch.ts`): tecnología, electrodomésticos y hogar → las 8 (Easy solo en hogar y electrodomésticos); ferretería → Sodimac, Easy, Lider, Falabella; vestuario y calzado → Falabella, Paris, Ripley, Hites. Supermercado, mascotas, cuidado personal, movilidad y ayudas técnicas usan algunas cadenas **y además** la búsqueda web, porque las grandes cadenas no cubren bien esos productos.
+- Una página de resultados se lee con el mismo `listingParser` (hasta 6 productos por cadena, cada uno con su enlace a la ficha). Sin el formato `product` (no aplica a listas) y con su propio tiempo máximo (`RETAIL_TIMEOUT_MS`).
+- **No verificadas o descartadas:** Jumbo, Santa Isabel, Unimarc, Tottus y PC Factory (su buscador no entregó resultados legibles en la prueba); La Polar redirige a abc.
+- **Relevancia:** las tiendas titulan "Smart TV 55''", nunca "televisor". `sameTerm` (`shared/src/text.ts`) reconoce sinónimos, y tanto el filtro de listas como el ranking los usan. Se descartan accesorios y servicios cuando la palabra va antes del producto ("Rack TV", "Llave al muro lavadora", "Instalación de lavadoras") y otros productos que mencionan el buscado ("Proyector … con Google TV", "TV Stick Roku Streaming"). Casos reales en `backend/tests/retail.test.ts`.
+- **Precio muy por debajo del resto:** si un producto cuesta menos del 25 % de la mediana de la búsqueda (con 5 precios o más), baja en el orden y la tarjeta avisa: "Revisa en la tienda que sea el producto completo y no un accesorio, un repuesto o un servicio". No se oculta.
+
 ### Normalización: qué se acepta y qué no
 
 - **Precio**: del formato `product` si viene; si no, del markdown. Los precios que exigen tarjeta de la tienda (CMR, Cencosud, "precio Ripley", "exclusivo con tarjeta"…) se guardan aparte en `priceConditions` con `requiresStoreCard: true` y no reemplazan al precio general.
@@ -128,7 +153,7 @@ Según la tarifa publicada por Firecrawl al momento de escribir esto (verificar 
 - Search: ~2 créditos por cada 10 resultados.
 - Scrape: ~1 crédito por página (el formato `product` podría tener costo adicional según el plan).
 
-Una búsqueda nueva en PAUSA usa como máximo: **1 Search (10 resultados) + 5 Scrapes ≈ 7 créditos**. La verificación automática suma hasta **3 créditos** (5 como máximo si alguna de las 3 primeras queda excluida y entra otra), y 0 si la ficha ya se leyó en la búsqueda. Confirmar a mano: 1 crédito por ficha nueva. Una búsqueda repetida dentro de 10 minutos sale de la caché y no consume créditos.
+Con la búsqueda directa en las cadenas (§2.3), una búsqueda nueva usa **1 Scrape por cadena: 4 a 8 créditos**, sin Search (salvo en las categorías que la complementan con la búsqueda web: hasta 7 más). Con `RETAIL_SEARCH=false`: **1 Search (10 resultados) + 5 Scrapes ≈ 7 créditos**. La verificación automática suma hasta **3 créditos** (5 como máximo si alguna de las 3 primeras queda excluida y entra otra), y 0 si la ficha ya se leyó en la búsqueda. Confirmar a mano: 1 crédito por ficha nueva. Una búsqueda repetida dentro de 10 minutos sale de la caché y no consume créditos.
 
 Controles:
 
@@ -272,10 +297,30 @@ Hallazgos y correcciones:
 - **Paris y Ripley (televisores):** algunas listas no se pudieron leer ("No se pudieron leer datos de producto válidos"). Limitación abierta.
 - Mercado Libre sigue pidiendo iniciar sesión; se informa y se omite.
 
+### 6.6 Búsqueda directa en las grandes cadenas (2026-12-03)
+
+`npm run flow:firecrawl`, con Firecrawl real. Una ejecución por consulta; los tiempos varían según la hora y la caché.
+
+| Consulta | Cadenas | Productos | Primer producto | Total búsqueda | Verificación |
+| --- | --- | --- | --- | --- | --- |
+| necesito un televisor hasta 350 mil | 8/8 | 48 | 9,3 s | 81,2 s | 5 fichas en 38,3 s |
+| lavadora | 7/8 (Lider: tiempo agotado a los 65 s) | 42 | 8,9 s | 94,4 s | 3 fichas en 35,0 s |
+| celular | 5/7 (Lider: tiempo agotado; Sodimac: no vende celulares, lista ilegible) | 30 | 10,1 s | 89,8 s | 4 fichas en 37,3 s |
+| zapatillas de hombre | 4/4 | 24 | 1,0 s | 12,7 s | 3 fichas en 21,0 s |
+
+Tiempo por cadena (lista de resultados): Falabella 1–10 s, Sodimac 10–20 s, abc 14–25 s, Ripley 13–35 s, Paris 11–32 s, Easy 23–31 s, Hites 9–35 s, **Lider 63 s o tiempo agotado**. Lider define el tiempo total: sin Lider, la búsqueda termina en unos 35 s.
+
+Hallazgos y correcciones:
+
+- **Accesorios recomendados primero.** En la primera ronda, "televisor" recomendaba "Rack TV" y "STREAMING TV ROKU" (Easy), y "lavadora" recomendaba "Llave al Muro Lavadora" ($16.990), "Limpia lavadoras" ($1.890) e "Instalación de Lavadoras" (Sodimac). El ranking favorece el precio más bajo, así que cualquier accesorio que pasara el filtro quedaba primero. Corregido con la lista de accesorios y el aviso de precio muy bajo (§2.3).
+- **"Smart TV" no contaba como televisor en el ranking.** Quedaba con necesidad 0 frente a los títulos que dicen "Televisor". Corregido con sinónimos en el ranking.
+- Resultado con los datos reales de esta ronda, ordenados de nuevo con las correcciones (sin volver a consultar): televisor → Televisor portátil 14" (Easy, $99.990), Smart TV 32" Caixun (abc, $119.990) y Smart TV 32" Roku (Sodimac, $129.990); lavadora → Mademsa 6 kg (Hites, $99.990), Mademsa 9 kg (Easy, $114.990) y Hisense 10 kg (Ripley, $149.990); celular → Motorola G06 (Ripley, $119.990), G17 (Paris, $149.990) y Galaxy A17 (Hites, $179.990). El televisor de 7" ($58.990) sigue en la lista, con el aviso de precio.
+- "zapatillas de hombre" falló una vez con "No pudimos leer las páginas de las tiendas" (las 4 cadenas a la vez, justo después de otra búsqueda de 8 cadenas). Al repetirla funcionó (24 productos, 0 errores). No se pudo reproducir; queda como observación.
+
 ## 7. Uso responsable
 
 - Solo páginas públicas. Nunca se envían cookies, sesiones ni datos de la persona a Firecrawl.
-- No hay rastreo masivo: cada búsqueda la inicia una persona y extrae como máximo 5 páginas.
+- No hay rastreo masivo: cada búsqueda la inicia una persona y extrae como máximo 8 páginas de resultados (una por cadena) o 5 páginas con la búsqueda web. Solo se usa el buscador público de cada tienda, igual que una persona.
 - No se intentan evadir bloqueos ni pantallas de inicio de sesión (si un comercio responde 403 o pide iniciar sesión, se informa y se sigue con los demás).
 - PAUSA enlaza siempre a la página oficial del comercio; no copia ni republica catálogos.
 - Los comparadores de precios se excluyen de las búsquedas: PAUSA no reutiliza datos de otros agregadores.

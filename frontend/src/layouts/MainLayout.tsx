@@ -8,6 +8,8 @@ import { BuyDialog } from '../features/floating-guide/BuyDialog';
 import { useGuideSync } from '../features/floating-guide/useGuideSync';
 import { useAutoVerify } from '../features/verification/autoVerify';
 import { ProductDetailsDialog } from '../features/search/ProductDetailsDialog';
+import { VoiceHelpButton } from '../features/voice/VoiceHelpButton';
+import { useVoiceHelp } from '../features/voice/voiceHelp';
 import { useApplyPreferences } from '../hooks/useApplyPreferences';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { useAnnouncer } from '../store/announcer';
@@ -58,6 +60,7 @@ export function MainLayout() {
   useShortcuts();
   useGuideSync();
   useAutoVerify();
+  useVoiceHelp();
   const { health, offline, load } = useHealth();
   const mode = useSearch((s) => s.mode);
   const compareCount = useCompare((s) => s.items.length);
@@ -90,6 +93,12 @@ export function MainLayout() {
       {demo && <DemoBanner />}
       <AlertBanner />
       <header className="z-40 border-b md:sticky md:top-0 border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
+        <div className="border-b border-slate-100 bg-cloud/60">
+          <div className="mx-auto flex max-w-7xl items-center justify-end gap-3 px-4 py-1.5">
+            <p className="hidden font-semibold text-slate-700 sm:block">¿Te cuesta leer la pantalla?</p>
+            <VoiceHelpButton />
+          </div>
+        </div>
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
           <NavLink to="/" className="mr-auto rounded-xl md:mr-0">
             <Logo taglineClass="hidden sm:block xl:hidden 2xl:block" />

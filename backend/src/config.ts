@@ -29,6 +29,10 @@ const EnvSchema = z.object({
   AUTO_VERIFY_TOP: int(3, 0, 5),
   FIRECRAWL_MAX_AGE_MS: int(600_000, 0, 172_800_000),
   FIRECRAWL_BASE_URL: z.string().url().default('https://api.firecrawl.dev'),
+  RETAIL_SEARCH: bool,
+  RETAIL_SEARCH_LIMIT: int(8, 1, 8),
+  RETAIL_CONCURRENCY: int(4, 1, 8),
+  RETAIL_TIMEOUT_MS: int(60_000, 5_000, 120_000),
 });
 
 export interface AppConfig {
@@ -50,6 +54,12 @@ export interface AppConfig {
   autoVerifyTop: number;
   /** Antigüedad máxima aceptada de la copia de Firecrawl para listas (ms). Las confirmaciones piden la página al día. */
   firecrawlMaxAgeMs: number;
+  /** Buscar directamente en el buscador interno de las grandes cadenas (shared/src/retailSearch.ts). */
+  retailSearch: boolean;
+  retailSearchLimit: number;
+  retailConcurrency: number;
+  /** Tiempo por tienda: Lider y Hites tardaron 40–42 s en la verificación. */
+  retailTimeoutMs: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -71,5 +81,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     searchRateLimitPerMinute: e.SEARCH_RATE_LIMIT_PER_MINUTE,
     autoVerifyTop: e.AUTO_VERIFY_TOP,
     firecrawlMaxAgeMs: e.FIRECRAWL_MAX_AGE_MS,
+    retailSearch: e.RETAIL_SEARCH ?? true,
+    retailSearchLimit: e.RETAIL_SEARCH_LIMIT,
+    retailConcurrency: e.RETAIL_CONCURRENCY,
+    retailTimeoutMs: e.RETAIL_TIMEOUT_MS,
   };
 }

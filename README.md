@@ -15,9 +15,9 @@ Prototipo para la **Hackathon Tertulias 2026 (Chile)**. Es una demostración loc
 
 | Módulo | Qué hace hoy | Documento |
 | --- | --- | --- |
-| **PAUSA Search** | Búsqueda multicomercio con Firecrawl v2 (Search + Scrape): lee cada tarjeta de las listas de las tiendas, muestra los productos apenas llegan con el estado real y el tiempo de cada tienda (las lentas se extraen al final), conserva lo obtenido si una tienda falla, y **confirma automáticamente en su ficha las 3 primeras recomendaciones** (nombre, modelo, variante, precio, precio con condición, disponibilidad, vendedor y enlace). Caché de 10 min y modo demostración. | [docs/FIRECRAWL.md](docs/FIRECRAWL.md) |
+| **PAUSA Search** | **Busca directamente en el buscador de las grandes cadenas de Chile** (Falabella, Paris, Ripley, Sodimac, Easy, Lider, Hites y abc, según la categoría), con Firecrawl v2 (Scrape; Search como complemento): lee cada tarjeta de las listas de las tiendas, muestra los productos apenas llegan con el estado real y el tiempo de cada tienda (las lentas se extraen al final), conserva lo obtenido si una tienda falla, y **confirma automáticamente en su ficha las 3 primeras recomendaciones** (nombre, modelo, variante, precio, precio con condición, disponibilidad, vendedor y enlace). Caché de 10 min y modo demostración. | [docs/FIRECRAWL.md](docs/FIRECRAWL.md) |
 | **PAUSA Compare** | Recomendación determinista (pesos relativos: necesidad 35, precio 25, características 20, despacho 10, facilidad de uso 10, disponibilidad 5) con el presupuesto como restricción principal; excluye lo que la ficha confirma agotado, inexistente u otro producto; costo total solo cuando se conocen precio y despacho; facilidad de uso solo con evidencia; aviso de productos reacondicionados; 3 alternativas y diferencias explicadas en lenguaje sencillo; **el mismo producto en distintas tiendas** agrupado solo con identificadores verificables (código de modelo, o línea + capacidad, sin diferencias de color, tamaño o capacidad); comparador de hasta 3 productos. | [docs/PLAN.md](docs/PLAN.md) |
-| **PAUSA Voice** | Dictado y lectura en voz alta con la Web Speech API del navegador (es-CL), con **consentimiento informado** antes del primer uso del micrófono (revocable). El micrófono se apaga solo en los pasos sensibles (inicio de sesión y pago). | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
+| **PAUSA Voice** | Botón **"Ayuda por voz"** en todas las páginas: lee respuestas, resultados, cada página y los controles a los que se llega con Tab, para personas con baja visión. Dictado y lectura en voz alta con la Web Speech API del navegador (es-CL), con **consentimiento informado** antes del primer uso del micrófono (revocable). El micrófono se apaga solo en los pasos sensibles (inicio de sesión y pago). | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | **PAUSA Access** | 5 perfiles combinables, tamaño de texto, alto contraste, fuente legible, botones grandes, menos movimiento, alertas visuales, atajos de teclado. | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | **PAUSA Guía** | Guía flotante con Document Picture-in-Picture (Chrome/Edge de escritorio) y alternativas cuando no está disponible: panel dentro de PAUSA, página `/guia` y ventana aparte sincronizada. 8 etapas de compra y ayuda contextual. | [docs/FLOATING_GUIDE.md](docs/FLOATING_GUIDE.md) |
 | **PAUSA Protect** | Analizador de mensajes y enlaces con reglas (pago fuera de la tienda, cuentas personales, códigos SMS, urgencia, dominios parecidos, etc.), **revisión del dominio de destino antes de abrir una tienda**, lecciones breves y escenarios de práctica. | [docs/SECURITY.md](docs/SECURITY.md) |
@@ -111,15 +111,15 @@ scripts/    Revisión de credenciales.
 | GET | `/api/guides/:retailerId` | Guía de un comercio (o la guía general) |
 | POST | `/api/protect/analyze` | Analiza un texto o enlace. **Nunca visita el enlace.** |
 
-## Estado de las pruebas (2026-12-02)
+## Estado de las pruebas (2026-12-03)
 
 | Suite | Resultado |
 | --- | --- |
-| shared (Vitest) | 66 pruebas, todas pasan |
-| backend (Vitest + Supertest) | 72 pruebas, todas pasan (Firecrawl simulado) |
-| frontend (Vitest + Testing Library) | 55 pruebas, todas pasan; incluye las 18 herramientas con un agente de voz simulado |
-| e2e (Playwright, Chrome de escritorio + vista celular) | 17 pruebas, todas pasan en modo demostración. Incluye axe-core (WCAG A/AA) en 11 pantallas y en el diálogo de consentimiento de voz, en vista estándar y con alto contraste + texto muy grande; también reducir movimiento y el menú en celular |
-| Firecrawl real | Primera etapa: 8 consultas y **verificación de 18 fichas** ([detalle](docs/FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Segunda etapa: **6 flujos completos con verificación automática** y tiempos por tienda ([detalle](docs/FIRECRAWL.md#65-flujo-completo-con-verificación-automática-segunda-etapa-2026-12-02)). Vestuario sigue dando pocos resultados útiles |
+| shared (Vitest) | 69 pruebas, todas pasan |
+| backend (Vitest + Supertest) | 78 pruebas, todas pasan (Firecrawl simulado; incluye la búsqueda en las grandes cadenas con títulos reales) |
+| frontend (Vitest + Testing Library) | 67 pruebas, todas pasan; incluye las 18 herramientas con un agente de voz simulado, el reconocimiento de voz simulado y la ayuda por voz con síntesis simulada |
+| e2e (Playwright, Chrome de escritorio + vista celular) | 18 pruebas (incluye la ayuda por voz con teclado), todas pasan en modo demostración. Incluye axe-core (WCAG A/AA) en 11 pantallas y en el diálogo de consentimiento de voz, en vista estándar y con alto contraste + texto muy grande; también reducir movimiento y el menú en celular |
+| Firecrawl real | **Grandes cadenas (2026-12-03):** "televisor" 8/8 cadenas y 48 productos; "lavadora" 7/8; "celular" 5/7; "zapatillas de hombre" 4/4. Lider tarda 60 s o más ([detalle](docs/FIRECRAWL.md#66-búsqueda-directa-en-las-grandes-cadenas-2026-12-03)). Primera etapa: 8 consultas y **verificación de 18 fichas** ([detalle](docs/FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Segunda etapa: **6 flujos completos con verificación automática** y tiempos por tienda ([detalle](docs/FIRECRAWL.md#65-flujo-completo-con-verificación-automática-segunda-etapa-2026-12-02)). Vestuario sigue dando pocos resultados útiles |
 | Guía flotante (Document PiP) | Probada en Chrome 158 de escritorio con ventana visible (`npm run check:pip`, manejada por Playwright) |
 | `typecheck`, `build`, `check:secrets` | Sin errores |
 

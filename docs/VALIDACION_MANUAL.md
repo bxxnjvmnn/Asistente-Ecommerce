@@ -194,6 +194,21 @@ Con el micrófono sin usar (o con el permiso del navegador denegado):
 | 12.6 | "Borrar todo lo guardado" también borra el permiso | ☐ |
 | 12.7 | `/privacidad` explica qué pasa con la voz y que se puede revocar | ☐ |
 
+## 13. Ayuda por voz (con parlantes o audífonos)
+
+Hacerla con la voz real del navegador. Las pruebas automáticas solo comprueban el texto que PAUSA envía a la voz, no lo que se oye.
+
+| # | Qué comprobar | Resultado |
+| --- | --- | --- |
+| 13.1 | Arriba a la derecha está **"Ayuda por voz · No"**. Al presionarlo cambia a "Sí" y se oye "Ayuda por voz activada…" en español | ☐ |
+| 13.2 | Con la tecla Tab: se oye el nombre de cada botón o enlace ("Comparaciones, enlace") | ☐ |
+| 13.3 | Al abrir **Comprar seguro**, se oye su título y su descripción | ☐ |
+| 13.4 | Búsqueda en modo asistido ("necesito un televisor hasta 350 mil"): se oye "Ya encontré algunas opciones…" y luego la opción 1 con nombre, precio y tienda | ☐ |
+| 13.5 | En modo exploración, al terminar la búsqueda se oye cuántos productos encontró | ☐ |
+| 13.6 | El botón **"Escuchar"** de una tarjeta lee ese producto | ☐ |
+| 13.7 | Al presionarlo de nuevo se oye "Ayuda por voz desactivada" y deja de leer | ☐ |
+| 13.8 | Con VoiceOver activo: anotar si las dos voces se superponen | ☐ |
+
 ---
 
 ## Registro

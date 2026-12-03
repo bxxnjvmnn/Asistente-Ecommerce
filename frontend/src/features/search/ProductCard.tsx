@@ -9,7 +9,7 @@ import { usePreferences } from '../../store/preferences';
 import { useSearch } from '../../store/search';
 import { useUi } from '../../store/ui';
 import { VerificationBadge } from '../verification/VerificationBadge';
-import { speak } from '../voice/speech';
+import { announce, speak } from '../voice/speech';
 
 interface Props {
   ranked: RankedProduct;
@@ -62,8 +62,9 @@ export function ProductCard({ ranked, position, showReason = true }: Props) {
 
   function onCompare() {
     const r = toggle(p);
-    if (r.full) say(`Ya tienes ${MAX_COMPARE} productos para comparar. Quita uno para agregar otro.`);
-    else say(r.added ? 'Agregado a la comparación' : 'Quitado de la comparación');
+    const msg = r.full ? `Ya tienes ${MAX_COMPARE} productos para comparar. Quita uno para agregar otro.` : r.added ? 'Agregado a la comparación' : 'Quitado de la comparación';
+    say(msg);
+    announce(msg);
   }
 
   return (

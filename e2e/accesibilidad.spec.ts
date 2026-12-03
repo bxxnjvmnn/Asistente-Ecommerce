@@ -152,5 +152,26 @@ test.describe('Accesibilidad', () => {
     await expect(page.getByRole('log')).toBeVisible();
     expect(await page.locator('[aria-live="polite"]').count()).toBeGreaterThan(0);
   });
-});
 
+  test('ayuda por voz: se activa con el teclado y pide al navegador leer la página y los controles', async ({ page }) => {
+    // Se registra lo que PAUSA envía a la voz de Chrome (no se comprueba el audio; ver VALIDACION_MANUAL §13).
+    await page.addInitScript(() => {
+      const w = window as unknown as { __spoken: string[] };
+      w.__spoken = [];
+      window.speechSynthesis.speak = (u: SpeechSynthesisUtterance) => void w.__spoken.push(u.text);
+    });
+    const spoken = () => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
+    await page.goto('/');
+    const btn = page.getByRole('button', { name: 'Ayuda por voz' });
+    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    for (let i = 0; i < 6 && !(await btn.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(btn).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    expect((await spoken()).at(-1)).toMatch(/^Ayuda por voz activada/);
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await spoken()).at(-1)).toMatch(/ir al inicio.*enlace/);
+    await page.getByRole('link', { name: /Modo exploración/ }).click();
+    await expect.poll(async () => (await spoken()).at(-1)).toMatch(/^Explorar productos\. Todos los resultados válidos/);
+  });
+});

@@ -188,10 +188,11 @@ export function pickSpanishVoice(voices: SpeechSynthesisVoice[], preferredURI: s
   );
 }
 
-export function speak(text: string): void {
+/** `remember: false` = no reemplaza lo que repite "Repetir" (p. ej., el nombre de un botón leído al llegar con Tab). */
+export function speak(text: string, opts: { remember?: boolean } = {}): void {
   const clean = text.replace(/[*_#]/g, '').trim();
   if (!clean) return;
-  useVoice.getState().set({ lastSpoken: clean, caption: clean });
+  useVoice.getState().set(opts.remember === false ? { caption: clean } : { lastSpoken: clean, caption: clean });
   if (!isSynthesisSupported()) return;
   stopListening();
   const synth = window.speechSynthesis;

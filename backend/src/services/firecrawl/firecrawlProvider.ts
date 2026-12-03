@@ -1,11 +1,11 @@
-import { dedupeProducts, type ProductResult, type SearchRequest, type SearchSource, type SearchWarning } from '@pausa/shared';
+import { dedupeProducts, findMerchantByUrl, parseQuery, RETAIL_SEARCH_SITES, retailSearchUrl, retailSitesFor, type ProductResult, type SearchRequest, type SearchSource, type SearchWarning } from '@pausa/shared';
 import { mapLimit } from '../cache/memoryCache';
 import { countProductLinks, extractListingItems, listingRelevance, looksLikeLoginWall } from '../normalization/listingParser';
 import { normalizeScrapedProduct, productFromListingItem } from '../normalization/normalizeProduct';
 import { PRODUCT_PATH } from '../normalization/patterns';
 import { extractStructuredProduct, type StructuredProduct } from '../normalization/structuredData';
 import { buildSearchQuery } from '../search/queryBuilder';
-import { selectForScrape } from '../search/resultFilter';
+import { selectForScrape, type ScoredCandidate } from '../search/resultFilter';
 import { SearchError, type ProductSearchProvider, type ProviderContext, type ProviderResult } from '../search/providers';
 import { FirecrawlError, type FirecrawlClient } from './client';
 
@@ -23,6 +23,11 @@ export interface FirecrawlProviderOptions {
    * se comparten con la confirmación de precios para no gastar otro crédito en ella.
    */
   onStructured?: (url: URL, data: StructuredProduct | null) => void;
+  /**
+   * Búsqueda directa en el buscador interno de las grandes cadenas (Falabella, Paris, Ripley, Lider…).
+   * Sin esta opción se usa solo la búsqueda web de Firecrawl.
+   */
+  retail?: { limit: number; concurrency: number; timeoutMs: number };
 }
 
 type PageOutcome = { kind: 'product' | 'listing'; products: ProductResult[] } | { kind: 'login' } | { kind: 'empty' };
@@ -46,7 +51,12 @@ const ERROR_MESSAGES: Record<string, { status: number; message: string }> = {
  * hasta que el servidor mida los suyos. Solo cambian el ORDEN de extracción, nunca qué tiendas se revisan.
  * hites.com: 28,8 s a 35 s (3 de 5 veces agotó el tiempo); entel.cl: 35 s (tiempo agotado).
  */
-const MEASURED_LATENCY_MS: Record<string, number> = { 'www.hites.com': 32_000, 'www.entel.cl': 35_000 };
+const MEASURED_LATENCY_MS: Record<string, number> = {
+  'www.hites.com': 32_000,
+  'www.entel.cl': 35_000,
+  // Buscadores internos verificados el 2026-12-03 (shared/src/retailSearch.ts).
+  ...Object.fromEntries(RETAIL_SEARCH_SITES.map((s) => [new URL(s.template.replace('{q}', 'x')).hostname, s.observedMs])),
+};
 
 /** Tiempo que se recuerda que un sitio pidió iniciar sesión (no se vuelve a gastar una extracción en él). */
 const LOGIN_WALL_MEMORY_MS = 60 * 60 * 1000;
@@ -98,24 +108,51 @@ export class FirecrawlProvider implements ProductSearchProvider {
     const warnings: SearchWarning[] = [];
     const sources: SearchSource[] = [];
 
-    ctx.emit.status('searching', 'Estoy buscando productos en diferentes tiendas');
-    let web;
-    try {
-      web = await this.client.search({ query, limit: this.opts.searchLimit }, ctx.signal);
-    } catch (err) {
-      if (err instanceof FirecrawlError) {
-        const e = ERROR_MESSAGES[err.code] ?? { status: 502, message: 'No pudimos completar la búsqueda real.' };
-        throw new SearchError(`firecrawl_${err.code}`, e.message, e.status, true, err.message);
-      }
-      throw err;
-    }
-    searchMs = Date.now() - t0;
-
     const now = Date.now();
     const walled = (u: string) => {
       const until = this.loginWalls.get(new URL(u).hostname);
       return until !== undefined && until > now;
     };
+
+    // 1) Grandes cadenas: se abre el buscador interno de cada tienda que vende esa categoría.
+    const plan = this.opts.retail ? retailSitesFor(parseQuery(req.query).category) : null;
+    const retailCandidates: ScoredCandidate[] = [];
+    if (plan) {
+      ctx.emit.status('searching', `Estoy buscando en ${plan.sites.length} grandes tiendas de Chile`);
+      for (const site of plan.sites.slice(0, this.opts.retail!.limit)) {
+        const url = retailSearchUrl(site, term);
+        if (walled(url)) {
+          sources.push({ url, merchantName: site.name, status: 'skipped', reason: 'Esta tienda pidió iniciar sesión hace poco. PAUSA no inicia sesión por ti.', durationMs: null });
+          continue;
+        }
+        retailCandidates.push({ url, title: `Resultados de "${term}" en ${site.name}`, description: '', host: new URL(url).hostname, merchantId: site.merchantId, merchantName: site.name, known: true, score: 10, reason: 'Buscador interno de la tienda' });
+      }
+    }
+    const retailUrls = new Set(retailCandidates.map((c) => c.url));
+
+    // 2) Búsqueda web de Firecrawl: sin búsqueda directa, o como complemento (supermercado, farmacia, movilidad…).
+    let web: Awaited<ReturnType<FirecrawlClient['search']>> = [];
+    if (!plan || plan.complementWeb) {
+      if (!plan) ctx.emit.status('searching', 'Estoy buscando productos en diferentes tiendas');
+      try {
+        web = await this.client.search({ query, limit: this.opts.searchLimit }, ctx.signal);
+      } catch (err) {
+        // Si ya hay tiendas directas, una falla de la búsqueda web no detiene la búsqueda.
+        if (!retailCandidates.length) {
+          if (err instanceof FirecrawlError) {
+            const e = ERROR_MESSAGES[err.code] ?? { status: 502, message: 'No pudimos completar la búsqueda real.' };
+            throw new SearchError(`firecrawl_${err.code}`, e.message, e.status, true, err.message);
+          }
+          throw err;
+        }
+        warnings.push({ code: 'web_search_failed', message: 'No pude completar la búsqueda en otras tiendas; muestro lo de las grandes cadenas.' });
+      }
+      // Las cadenas que ya se revisan directamente no se repiten.
+      const direct = new Set(retailCandidates.map((c) => c.merchantId));
+      web = web.filter((r) => !direct.has(findMerchantByUrl(r.url)?.id ?? ''));
+    }
+    searchMs = Date.now() - t0;
+
     for (const r of web) {
       try {
         if (walled(r.url)) sources.push({ url: r.url, merchantName: new URL(r.url).hostname.replace(/^www\./, ''), status: 'skipped', reason: 'Esta página pidió iniciar sesión hace poco. PAUSA no inicia sesión por ti.', durationMs: null });
@@ -130,8 +167,8 @@ export class FirecrawlProvider implements ProductSearchProvider {
         return true;
       }
     });
-    const picked = selectForScrape(open, term, this.opts.scrapeLimit);
-    const selected = this.byLatency(picked.selected);
+    const picked = web.length ? selectForScrape(open, term, this.opts.scrapeLimit) : { selected: [], skipped: [] };
+    const selected = this.byLatency([...retailCandidates, ...picked.selected]);
     const skipped = picked.skipped;
     for (const s of skipped.slice(0, 10)) sources.push({ url: s.url, merchantName: s.merchantName, status: 'skipped', reason: s.score < 2 ? 'No parece una página de productos' : 'Límite de páginas por búsqueda', durationMs: null });
     if (selected.length === 0) {
@@ -181,7 +218,13 @@ export class FirecrawlProvider implements ProductSearchProvider {
     const readPage = async (c: (typeof selected)[number]): Promise<PageOutcome> => {
       // Si la dirección parece una ficha individual, se piden también sus datos estructurados (sin costo extra).
       const looksLikeProduct = PRODUCT_PATH.some((re) => re.test(new URL(c.url).pathname));
-      const data = await this.client.scrape(c.url, { productFormat: this.opts.useProductFormat, rawHtml: looksLikeProduct, maxAgeMs: this.opts.maxAgeMs }, ctx.signal);
+      const isRetail = retailUrls.has(c.url);
+      const data = await this.client.scrape(
+        c.url,
+        // Página de resultados: no necesita el formato `product` (es para fichas) y puede tardar más.
+        { productFormat: isRetail ? false : this.opts.useProductFormat, rawHtml: looksLikeProduct, maxAgeMs: this.opts.maxAgeMs, timeoutMs: isRetail ? this.opts.retail?.timeoutMs : undefined },
+        ctx.signal,
+      );
       const md = data.markdown ?? '';
       const pageUrl = data.metadata?.url ?? data.metadata?.sourceURL ?? c.url;
       // La tienda pide iniciar sesión: PAUSA no inicia sesión ni intenta evitarlo.
@@ -219,7 +262,7 @@ export class FirecrawlProvider implements ProductSearchProvider {
 
     const results = await mapLimit(
       selected,
-      this.opts.scrapeConcurrency,
+      retailCandidates.length ? Math.max(this.opts.scrapeConcurrency, this.opts.retail!.concurrency) : this.opts.scrapeConcurrency,
       async (c): Promise<PageOutcome> => {
         // Cada página informa su resultado apenas termina: las demás tiendas siguen en curso
         // y lo ya encontrado se conserva aunque otra falle.

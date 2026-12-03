@@ -101,6 +101,23 @@ Otras comprobaciones:
 - En Brave el reconocimiento local aparece como "unavailable".
 - Como la transcripción local tampoco se pudo verificar y Brave no la ofrece, no se activa. Queda como opción futura para Chrome, siempre opcional y no como requisito.
 
+### 4.2 Botón "Ayuda por voz" (2026-12-03)
+
+Para personas con baja visión que no usan un lector de pantalla. Está arriba a la derecha en todas las páginas ("¿Te cuesta leer la pantalla? **Ayuda por voz**"), con `aria-pressed` y el estado escrito ("Sí"/"No"), no solo con color.
+
+Al activarla (con el mouse, el dedo o el teclado), PAUSA lo confirma en voz alta y desde ese momento lee:
+
+- las respuestas del asistente y la recomendación final (opción 1 con nombre, precio y tienda);
+- el **título y la descripción de cada página** al abrirla (solo lo que está escrito en la página);
+- las **alertas visibles** y los avisos breves ("Agregado a la comparación", resultado de "Comprar seguro");
+- en el modo exploración, cuántos productos encontró;
+- cada paso de la guía de compra;
+- el **nombre y el tipo de cada control al llegar con la tecla Tab** ("Comparaciones, enlace"; "Letra más grande, casilla, desactivado"). Con el mouse no lee, para no interrumpir, y tampoco mientras la persona dicta. Esto no cambia lo que repite el botón "Repetir".
+
+Usa la voz del navegador (`speechSynthesis`): sin servicios de pago y sin grabar nada. Activarla enciende las preferencias existentes "Leer respuestas en voz alta" y "Repetir instrucciones"; desactivarla las apaga. Si el navegador no puede hablar, lo dice y no se activa.
+
+**Límites:** no reemplaza a un lector de pantalla y no lee el contenido de las tiendas reales (otra pestaña). Si la persona usa VoiceOver, NVDA o TalkBack, no necesita activarla: se oirían las dos voces. Código: `frontend/src/features/voice/voiceHelp.ts` y `VoiceHelpButton.tsx`.
+
 ### Lo que entiende la conversación
 
 El motor es de reglas (no un modelo de lenguaje). Entiende, entre otras cosas:
@@ -128,6 +145,8 @@ El motor es de reglas (no un modelo de lenguaje). Entiende, entre otras cosas:
 | **Reducir movimiento:** con la preferencia del sistema (`prefers-reduced-motion`) y con el interruptor de PAUSA, las transiciones de los botones quedan en ~0 s | Playwright | Pasa |
 | Estado de verificación de cada producto escrito en la tarjeta (no solo con color); conversación con `role="log"` y regiones `aria-live="polite"` | Playwright | Pasa |
 | Celular (Pixel 7): menú secundario plegable con `aria-expanded`, modos asistido/exploración visibles, sin desbordes con texto "Muy grande" | Playwright | Pasa |
+| **Ayuda por voz:** el botón se alcanza con Tab, se activa con Enter (`aria-pressed`), confirma en voz alta, lee el nombre del siguiente control y el título y la descripción de la página al cambiar de modo | Playwright en Chrome, registrando el texto enviado a `speechSynthesis` (sin comprobar el audio) | Pasa (2026-12-03) |
+| Ayuda por voz: activar y desactivar, páginas, alertas, controles con su estado, navegador sin voz | Testing Library con síntesis simulada (`voiceHelp.test.tsx`, 8 pruebas) | Pasa (2026-12-03) |
 | Estado de la búsqueda: texto real por tienda ("Revisé 3 de 5 páginas de tiendas. Llevo 12 productos"), en región `aria-live="polite"`; la voz avisa los primeros resultados solo si la persona activó la lectura en voz alta | Revisión de código y prueba real con Firecrawl | Implementado; sin prueba con lector de pantalla |
 
 ## 6. Protocolo manual con VoiceOver (preparado, **no ejecutado**)
