@@ -4,10 +4,10 @@ import { MemoryCache } from '../cache/memoryCache';
 import { FirecrawlError, type FirecrawlClient } from '../firecrawl/client';
 import { looksLikeLoginWall } from '../normalization/listingParser';
 import { PRODUCT_PATH } from '../normalization/patterns';
-import { extractStructuredProduct } from '../normalization/structuredData';
+import { extractStructuredProduct, type StructuredProduct } from '../normalization/structuredData';
 import { SearchError } from '../search/providers';
 
-type CachedCheck = Pick<PriceCheckResponse, 'url' | 'pagePrices' | 'availability' | 'pageTitle' | 'checkedAt'>;
+type CachedCheck = Pick<PriceCheckResponse, 'url' | 'pagePrices' | 'availability' | 'pageTitle' | 'pageModel' | 'pageBrand' | 'pageSeller' | 'checkedAt'>;
 
 /**
  * Confirma el precio en la ficha individual de un comercio conocido.
@@ -34,18 +34,41 @@ export class PriceCheckService {
   }
 
   private unavailable(url: URL, message: string): PriceCheckResponse {
-    return { url: url.toString(), status: 'unavailable', pagePrice: null, pagePrices: [], availability: 'unknown', pageTitle: null, checkedAt: new Date().toISOString(), cached: false, message };
+    return { url: url.toString(), status: 'unavailable', pagePrice: null, pagePrices: [], availability: 'unknown', pageTitle: null, pageModel: null, pageBrand: null, pageSeller: null, checkedAt: new Date().toISOString(), cached: false, message };
+  }
+
+  private static key(url: URL): string {
+    return `${url.hostname}${url.pathname}`;
+  }
+
+  /**
+   * Guarda los datos estructurados de una ficha ya descargada (por ejemplo, durante la búsqueda),
+   * para que confirmar ese precio no consuma otro crédito mientras dure la caché.
+   */
+  remember(url: URL, sd: StructuredProduct | null): CachedCheck {
+    const base: CachedCheck = {
+      url: url.toString(),
+      pagePrices: sd?.prices ?? [],
+      availability: sd?.availability ?? 'unknown',
+      pageTitle: sd?.name ?? null,
+      pageModel: sd?.model ?? null,
+      pageBrand: sd?.brand ?? null,
+      pageSeller: sd?.seller ?? null,
+      checkedAt: new Date().toISOString(),
+    };
+    this.cache.set(PriceCheckService.key(url), base);
+    return base;
   }
 
   async check(req: PriceCheckRequest, signal?: AbortSignal): Promise<PriceCheckResponse> {
     const url = PriceCheckService.validateUrl(req.url);
-    const key = `${url.hostname}${url.pathname}`;
+    const key = PriceCheckService.key(url);
     let base = this.cache.get(key);
     const cached = Boolean(base);
     if (!base) {
       let data;
       try {
-        data = await this.client.scrape(url.toString(), { productFormat: false, rawHtml: true }, signal);
+        data = await this.client.scrape(url.toString(), { productFormat: false, rawHtml: true, maxAgeMs: 0 }, signal);
       } catch (err) {
         if (err instanceof FirecrawlError && (err.code === 'auth' || err.code === 'quota' || err.code === 'not_configured')) {
           throw new SearchError(`firecrawl_${err.code}`, 'El servicio para confirmar precios no está disponible en este momento.', 503, false, err.message);
@@ -56,9 +79,7 @@ export class PriceCheckService {
       if (looksLikeLoginWall(data.markdown ?? '')) {
         return this.unavailable(url, 'La tienda pide iniciar sesión para ver la ficha. PAUSA no inicia sesión por ti: revisa el precio en la tienda.');
       }
-      const sd = extractStructuredProduct(data.rawHtml ?? '');
-      base = { url: url.toString(), pagePrices: sd?.prices ?? [], availability: sd?.availability ?? 'unknown', pageTitle: sd?.name ?? null, checkedAt: new Date().toISOString() };
-      this.cache.set(key, base);
+      base = this.remember(url, extractStructuredProduct(data.rawHtml ?? ''));
     }
     return { ...base, ...explainPriceCheck(req.expectedPrice, base.pagePrices, base.availability), cached };
   }

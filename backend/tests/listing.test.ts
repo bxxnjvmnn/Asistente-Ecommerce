@@ -2,7 +2,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { countProductLinks, extractListingItems, looksLikeLoginWall, pricesFromCard, splitGluedBrand } from '../src/services/normalization/listingParser';
-import { mockFetch, SECRET, testConfig } from './helpers';
+import { mockFetch, scrapeFor, SECRET, testConfig } from './helpers';
 
 /*
  * Fragmentos sintéticos (productos ficticios) que reproducen los formatos de tarjeta
@@ -287,5 +287,35 @@ describe('Confirmar el precio en la ficha (respuestas controladas)', () => {
   it('en modo demostración no hay ficha real que confirmar', async () => {
     const res = await request(app(LD(1), true).app).post('/api/products/verify-price').send({ url: URL_OK, expectedPrice: null });
     expect(res.status).toBe(409);
+  });
+
+  it('pide la ficha al día (maxAge 0) y devuelve marca, modelo y vendedor publicados', async () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Product', name: 'Smart TV 50" UHD', model: 'UN50DU7000', brand: { '@type': 'Brand', name: 'Samsung' }, offers: { '@type': 'Offer', price: '299990', priceCurrency: 'CLP', availability: 'https://schema.org/InStock', seller: { '@type': 'Organization', name: 'Lider' } } })}</script>`;
+    const { app: a, calls } = app(html);
+    const res = await request(a).post('/api/products/verify-price').send({ url: URL_OK, expectedPrice: 299_990 });
+    expect(res.body).toMatchObject({ status: 'match', pageModel: 'UN50DU7000', pageBrand: 'Samsung', pageSeller: 'Lider', availability: 'in_stock' });
+    expect(calls[0].body.maxAge).toBe(0);
+  });
+});
+
+describe('Búsqueda real: fichas leídas durante la búsqueda', () => {
+  it('una ficha individual ya descargada se confirma sin gastar otro crédito; las listas aceptan copias de hasta 10 minutos', async () => {
+    const url = 'https://www.falabella.com/falabella-cl/product/1111111/lavadora-8-kg';
+    const m = mockFetch((path, body) => {
+      if (path === '/v2/search') return { status: 200, json: { success: true, data: { web: [{ url, title: 'Lavadora 8 kg Carga Superior', description: '' }] } } };
+      const r = scrapeFor(body.url);
+      if (body.formats.includes('rawHtml')) (r.json as any).data.rawHtml = `<script type="application/ld+json">${JSON.stringify({ '@type': 'Product', name: 'Lavadora 8 kg Carga Superior', offers: { price: 259990, priceCurrency: 'CLP', availability: 'InStock' } })}</script>`;
+      return r;
+    });
+    const a = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false }), { fetchImpl: m.fn });
+    const res = await request(a).post('/api/products/search').send({ query: 'lavadora' });
+    expect(res.body.products.length).toBeGreaterThan(0);
+    expect(res.body.timings).toMatchObject({ searchMs: expect.any(Number), totalMs: expect.any(Number) });
+    const scrape = m.calls.find((c) => c.path === '/v2/scrape')!;
+    expect(scrape.body.formats).toContain('rawHtml');
+    expect(scrape.body.maxAge).toBe(600_000);
+    const check = await request(a).post('/api/products/verify-price').send({ url, expectedPrice: 259_990 });
+    expect(check.body).toMatchObject({ status: 'match', cached: true, availability: 'in_stock' });
+    expect(m.calls.filter((c) => c.path === '/v2/scrape')).toHaveLength(1);
   });
 });

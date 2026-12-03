@@ -12,6 +12,7 @@ export * from './query/parseQuery';
 export * from './ranking/identity';
 export * from './ranking/recommend';
 export * from './ranking/explain';
+export * from './verify/assess';
 export * from './assistant/tools';
 export * from './protect/analyze';
 export * from './protect/destination';

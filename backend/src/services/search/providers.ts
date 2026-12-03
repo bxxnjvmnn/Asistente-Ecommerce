@@ -26,6 +26,7 @@ export interface ProviderResult {
   warnings: SearchWarning[];
   incomplete: boolean;
   builtQuery: string | null;
+  timings?: { searchMs: number | null; firstProductMs: number | null; totalMs: number } | null;
 }
 
 export interface ProductSearchProvider {

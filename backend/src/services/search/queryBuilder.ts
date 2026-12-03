@@ -1,4 +1,4 @@
-import { parseQuery, type SearchRequest } from '@pausa/shared';
+import { normalizeText, parseQuery, type SearchRequest } from '@pausa/shared';
 
 /**
  * Construye una consulta orientada a fichas de productos disponibles en Chile.
@@ -19,5 +19,5 @@ export function buildSearchQuery(req: SearchRequest): { term: string; query: str
 /** Clave de caché: depende solo de lo que cambia la consulta a Firecrawl. */
 export function cacheKeyFor(req: SearchRequest, mode: 'firecrawl' | 'demo'): string {
   const { query } = buildSearchQuery(req);
-  return `${mode}:${query.toLowerCase()}`;
+  return `${mode}:${normalizeText(query)}`;
 }

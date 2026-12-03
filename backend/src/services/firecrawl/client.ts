@@ -205,10 +205,12 @@ export class FirecrawlClient {
    * `rawHtml` se pide solo para confirmar precios: el servidor lee los datos estructurados (JSON-LD)
    * de la ficha y descarta el HTML (nunca se reenvía al navegador).
    */
-  async scrape(url: string, opts: { productFormat: boolean; rawHtml?: boolean }, signal?: AbortSignal): Promise<FirecrawlScrapeData> {
+  async scrape(url: string, opts: { productFormat: boolean; rawHtml?: boolean; maxAgeMs?: number }, signal?: AbortSignal): Promise<FirecrawlScrapeData> {
     const body = (formats: string[]) => ({
       url,
       formats,
+      // Firecrawl entrega por defecto copias de hasta 2 días; los precios cambian antes.
+      ...(opts.maxAgeMs !== undefined ? { maxAge: opts.maxAgeMs } : {}),
       onlyMainContent: true,
       timeout: this.opts.timeoutMs,
       location: { country: 'CL', languages: ['es-CL'] },

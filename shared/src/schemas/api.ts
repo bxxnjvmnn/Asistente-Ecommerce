@@ -50,6 +50,11 @@ export const SearchResponseSchema = z.object({
   fetchedAt: z.string(),
   incomplete: z.boolean(),
   cached: z.boolean(),
+  /** Tiempos reales de la búsqueda (ms). null en caché o demostración. */
+  timings: z
+    .object({ searchMs: z.number().nullable(), firstProductMs: z.number().nullable(), totalMs: z.number() })
+    .nullable()
+    .default(null),
 });
 export type SearchResponse = z.infer<typeof SearchResponseSchema>;
 
@@ -73,6 +78,8 @@ export const HealthResponseSchema = z.object({
     scrapeLimit: z.number(),
     scrapeConcurrency: z.number(),
     cacheTtlSeconds: z.number(),
+    /** Fichas que se revisan automáticamente después de cada búsqueda real (0 = desactivado). */
+    autoVerifyTop: z.number().default(0),
   }),
   time: z.string(),
 });

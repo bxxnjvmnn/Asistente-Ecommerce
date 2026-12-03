@@ -24,16 +24,19 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
     fetchImpl: overrides.fetchImpl,
   });
   const demo = new DemoProvider(config.frontendUrl);
+  // Con DEMO_MODE=true no se consume Firecrawl: tampoco hay confirmación de precios.
+  const priceCheck = client.configured && !config.demoMode ? new PriceCheckService(client, config.cacheTtlSeconds) : null;
   const firecrawl = client.configured
     ? new FirecrawlProvider(client, {
         searchLimit: config.searchLimit,
         scrapeLimit: config.scrapeLimit,
         scrapeConcurrency: config.scrapeConcurrency,
         useProductFormat: config.useProductFormat,
+        maxAgeMs: config.firecrawlMaxAgeMs,
+        onStructured: (url, data) => priceCheck?.remember(url, data),
       })
     : null;
   const search = new SearchService({ firecrawl, demo, demoMode: config.demoMode, cacheTtlSeconds: config.cacheTtlSeconds });
-  const priceCheck = client.configured && !config.demoMode ? new PriceCheckService(client, config.cacheTtlSeconds) : null;
 
   const app = express();
   app.disable('x-powered-by');
