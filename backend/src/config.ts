@@ -26,6 +26,8 @@ const EnvSchema = z.object({
   FIRECRAWL_MAX_RETRIES: int(1, 0, 3),
   FIRECRAWL_PRODUCT_FORMAT: bool,
   SEARCH_RATE_LIMIT_PER_MINUTE: int(12, 1, 600),
+  /** Proxies de confianza delante del servidor (0 en local; 1 detrás de Vercel). Define la IP de cada persona para los límites por minuto. */
+  TRUST_PROXY: int(0, 0, 3),
   AUTO_VERIFY_TOP: int(3, 0, 5),
   FIRECRAWL_MAX_AGE_MS: int(600_000, 0, 172_800_000),
   FIRECRAWL_BASE_URL: z.string().url().default('https://api.firecrawl.dev'),
@@ -68,6 +70,8 @@ export interface AppConfig {
   /** Límite total de una búsqueda (rápida / ampliada): lo que no termina a tiempo se informa como pendiente. */
   searchDeadlineMs: number;
   searchExtendedDeadlineMs: number;
+  /** Proxies de confianza (`app.set('trust proxy', n)`). */
+  trustProxy: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -96,5 +100,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     retailExtendedTimeoutMs: e.RETAIL_EXTENDED_TIMEOUT_MS,
     searchDeadlineMs: e.SEARCH_DEADLINE_MS,
     searchExtendedDeadlineMs: e.SEARCH_EXTENDED_DEADLINE_MS,
+    trustProxy: e.TRUST_PROXY,
   };
 }

@@ -1,6 +1,11 @@
 import { GuideStepSchema, registrableDomain, RetailGuideSchema, type GuideSummary, type RetailGuide } from '@pausa/shared';
-import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+// Importados (no leídos del disco): así viajan dentro del paquete del servidor (p. ej. en Vercel).
+import falabellaJson from './data/falabella.json' with { type: 'json' };
+import genericJson from './data/generic.json' with { type: 'json' };
+import parisJson from './data/paris.json' with { type: 'json' };
+import ripleyJson from './data/ripley.json' with { type: 'json' };
+import vitrinaJson from './data/vitrina.json' with { type: 'json' };
 
 /**
  * Guías por comercio mediante adaptadores.
@@ -13,8 +18,12 @@ const OverrideFileSchema = RetailGuideSchema.omit({ steps: true }).extend({
   stepOverrides: z.record(z.string(), GuideStepSchema.partial()),
 });
 
+const GUIDE_DATA: Record<string, unknown> = { falabella: falabellaJson, generic: genericJson, paris: parisJson, ripley: ripleyJson, vitrina: vitrinaJson };
+
 function readJson(name: string): unknown {
-  return JSON.parse(readFileSync(new URL(`./data/${name}.json`, import.meta.url), 'utf8'));
+  if (!(name in GUIDE_DATA)) throw new Error(`Guía desconocida: ${name}`);
+  // Copia: quien la use no puede modificar los datos compartidos.
+  return structuredClone(GUIDE_DATA[name]);
 }
 
 export interface GuideAdapter {

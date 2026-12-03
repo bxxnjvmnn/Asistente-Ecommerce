@@ -48,7 +48,8 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
 
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', false);
+  // Solo se confía en X-Forwarded-For si hay un proxy conocido delante (Vercel: TRUST_PROXY=1).
+  app.set('trust proxy', config.trustProxy > 0 ? config.trustProxy : false);
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');

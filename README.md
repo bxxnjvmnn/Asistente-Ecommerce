@@ -76,6 +76,7 @@ La clave **solo** vive en el backend. Nunca la pongas en el frontend ni uses el 
 | `npm run dev` | Backend + frontend en modo desarrollo |
 | `npm test` | Pruebas unitarias y de integración (shared, backend, frontend) con Vitest |
 | `npm run test:e2e` | Pruebas end-to-end con Playwright en Chrome (levanta `npm run dev` si no está corriendo). En macOS, si la pantalla se apaga Chrome deja de dibujar y las pruebas se cuelgan: usar `caffeinate -d npm run test:e2e`. Un `npm run dev` que lleva muchas horas abierto también puede volverlas lentas: reiniciarlo |
+| `npm run build:vercel` | Prepara la interfaz y la API para Vercel en `.vercel/output` ([docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)) |
 | `npm run typecheck` | Verificación de tipos de los tres paquetes |
 | `npm run build` | Compila el frontend |
 | `npm run check:secrets` | Revisa que no haya claves ni archivos `.env` versionados |
@@ -116,7 +117,7 @@ scripts/    Revisión de credenciales.
 | Suite | Resultado |
 | --- | --- |
 | shared (Vitest) | 76 pruebas, todas pasan (incluye tipos de producto según la intención, precios anormalmente bajos y el planificador de verificación anticipada) |
-| backend (Vitest + Supertest) | 90 pruebas, todas pasan (Firecrawl simulado; incluye búsqueda rápida y ampliada, límite global, caché al ampliar, cancelación, límite de solicitudes de Firecrawl, registro de rendimiento por tienda y títulos reales de las grandes cadenas) |
+| backend (Vitest + Supertest) | 92 pruebas, todas pasan (Firecrawl simulado; incluye búsqueda rápida y ampliada, límite global, caché al ampliar, cancelación, límite de solicitudes de Firecrawl, registro de rendimiento por tienda y títulos reales de las grandes cadenas) |
 | frontend (Vitest + Testing Library) | 74 pruebas, todas pasan; incluye las 18 herramientas con un agente de voz simulado, el reconocimiento de voz simulado, la ayuda por voz con síntesis simulada (cola sin repeticiones) y los resultados progresivos (verificación anticipada, lista estable, sin consultas duplicadas) |
 | e2e (Playwright, Chrome de escritorio + vista celular) | 18 pruebas (incluye la ayuda por voz con teclado), todas pasan en modo demostración. Incluye axe-core (WCAG A/AA) en 11 pantallas y en el diálogo de consentimiento de voz, en vista estándar y con alto contraste + texto muy grande; también reducir movimiento y el menú en celular |
 | Firecrawl real | **Búsqueda rápida (2026-12-03):** búsqueda completa en 24–32 s (antes 81–94 s) y primera recomendación a los 45 s (antes ≈ 120–129 s), sin accesorios entre las 3 primeras; la ampliada agrega Lider y Hites ([detalle](docs/FIRECRAWL.md#67-búsqueda-rápida-y-resultados-progresivos-2026-12-03)). **Grandes cadenas:** "televisor" 8/8 cadenas y 48 productos; "lavadora" 7/8; "celular" 5/7; "zapatillas de hombre" 4/4. Lider tarda 60 s o más ([detalle](docs/FIRECRAWL.md#66-búsqueda-directa-en-las-grandes-cadenas-2026-12-03)). Primera etapa: 8 consultas y **verificación de 18 fichas** ([detalle](docs/FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Segunda etapa: **6 flujos completos con verificación automática** y tiempos por tienda ([detalle](docs/FIRECRAWL.md#65-flujo-completo-con-verificación-automática-segunda-etapa-2026-12-02)). Vestuario sigue dando pocos resultados útiles |
@@ -138,6 +139,7 @@ scripts/    Revisión de credenciales.
 - [docs/FLOATING_GUIDE.md](docs/FLOATING_GUIDE.md): guía flotante y guías por comercio
 - [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): accesibilidad y voz
 - [docs/SECURITY.md](docs/SECURITY.md): seguridad, privacidad y PAUSA Protect
+- [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md): publicar PAUSA en Vercel para pruebas (modo demostración)
 - [docs/DEMO.md](docs/DEMO.md): dos recorridos de demostración (productos reales y respaldo ficticio)
 - [docs/ELEVENLABS.md](docs/ELEVENLABS.md): guía de integración del agente de voz (rama `feature/elevenlabs`, última etapa)
 - [docs/VALIDACION_MANUAL.md](docs/VALIDACION_MANUAL.md): pruebas manuales paso a paso (aún no realizadas)

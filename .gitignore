@@ -16,3 +16,6 @@ playwright-report/
 
 # Capturas de respaldo de la demostración
 capturas-demo/
+
+# Salida de npm run build:vercel
+.vercel

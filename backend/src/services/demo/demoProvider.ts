@@ -1,5 +1,5 @@
 import { canonicalKey, evidencedEaseFeatures, parseQuery, ProductResultSchema, tokenize, type ProductResult, type SearchRequest } from '@pausa/shared';
-import { readFileSync } from 'node:fs';
+import catalogJson from '../../data/demo-catalog.json' with { type: 'json' };
 import { z } from 'zod';
 import type { ProductSearchProvider, ProviderContext, ProviderResult } from '../search/providers';
 
@@ -30,8 +30,8 @@ const CatalogSchema = z.object({
 export type DemoCatalog = z.infer<typeof CatalogSchema>;
 
 export function loadDemoCatalog(): DemoCatalog {
-  const raw = readFileSync(new URL('../../data/demo-catalog.json', import.meta.url), 'utf8');
-  return CatalogSchema.parse(JSON.parse(raw));
+  // Importado (no leído del disco): viaja dentro del paquete del servidor.
+  return CatalogSchema.parse(structuredClone(catalogJson));
 }
 
 /**
