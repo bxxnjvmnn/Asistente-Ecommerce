@@ -12,8 +12,9 @@ test('recorrido de la demostración: buscar, comparar, elegir y comprar con ayud
   await shot(page, '01-inicio');
 
   // Preferencias: textos grandes + acompañamiento paso a paso
-  await page.getByRole('button', { name: /Recibir acompañamiento paso a paso/ }).click();
+  // El inicio solo tiene el buscador: los perfiles se eligen en Accesibilidad.
   await page.goto('/accesibilidad');
+  await page.getByRole('button', { name: /Recibir acompañamiento paso a paso/ }).click();
   await page.getByRole('button', { name: 'Grande', exact: true }).click();
   await page.getByRole('link', { name: /Modo asistido/ }).click();
 

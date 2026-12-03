@@ -64,16 +64,17 @@ beforeEach(() => {
 });
 
 describe('Página principal', () => {
-  it('muestra título, buscador, micrófono, ejemplos, categorías y accesibilidad', async () => {
+  it('inicio simple: título, buscador, micrófono y menús, sin contenido extra', async () => {
     mockApi();
     renderApp();
     expect(screen.getByRole('heading', { level: 1, name: '¿Qué necesitas comprar hoy?' })).toBeInTheDocument();
     expect(screen.getByText(/Busco en varias tiendas, reviso los precios en la ficha/)).toBeInTheDocument();
     expect(screen.getByLabelText('Escribe lo que necesitas')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Buscar por voz|no disponible/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Necesito una lavadora económica/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Movilidad/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '¿Cómo prefieres utilizar PAUSA?' })).toBeInTheDocument();
+    // Inicio simple: bajo el buscador no hay ejemplos, categorías ni tarjetas informativas.
+    expect(screen.queryByRole('button', { name: /Necesito una lavadora económica/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Categorías' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '¿Cómo prefieres utilizar PAUSA?' })).not.toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Principal' });
     for (const n of ['Comparaciones', 'Comprar seguro', 'Accesibilidad']) expect(within(nav).getByRole('link', { name: new RegExp(n) })).toBeInTheDocument();
     // Dos modalidades en la misma plataforma.
@@ -165,10 +166,9 @@ describe('PAUSA Access', () => {
   it('perfil "Comprender mejor" reduce las opciones', async () => {
     mockApi();
     const user = userEvent.setup();
-    renderApp('/');
+    renderApp('/accesibilidad');
     await user.click(screen.getByRole('button', { name: /Comprender mejor las instrucciones/ }));
     expect(usePreferences.getState().fewerOptions).toBe(true);
-    expect(screen.getAllByRole('button', { name: /^“/ })).toHaveLength(3);
   });
 
   it('permite borrar lo guardado', async () => {

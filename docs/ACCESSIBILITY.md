@@ -4,7 +4,7 @@
 
 ## 1. Perfiles combinables
 
-Al entrar, PAUSA pregunta "¿Cómo prefieres utilizar PAUSA?". Los perfiles se pueden combinar y luego ajustar uno por uno en **Accesibilidad** (`/accesibilidad`).
+El inicio es intencionalmente simple: solo el buscador y los menús. En **Accesibilidad** (`/accesibilidad`, menú superior), PAUSA pregunta "¿Cómo prefieres utilizar PAUSA?". Los perfiles se pueden combinar y luego ajustar uno por uno.
 
 | Perfil | Qué activa |
 | --- | --- |

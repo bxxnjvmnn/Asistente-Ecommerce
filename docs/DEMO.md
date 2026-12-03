@@ -50,7 +50,7 @@ Preparación para A, además de lo anterior:
 
 ### 2. Adaptarse a la persona (40 s)
 
-1. En el inicio, bajo **"¿Cómo prefieres utilizar PAUSA?"**, elegir **"Ver con mayor facilidad"**: el texto crece, sube el contraste y los botones se agrandan al instante.
+1. En **Accesibilidad** (menú superior), bajo **"¿Cómo prefieres utilizar PAUSA?"**, elegir **"Ver con mayor facilidad"**: el texto crece, sube el contraste y los botones se agrandan al instante.
 2. Mencionar que los perfiles se combinan y que todo se ajusta en Accesibilidad.
 3. (Opcional) Volver al tamaño normal desde Accesibilidad si la pantalla del proyector es chica.
 

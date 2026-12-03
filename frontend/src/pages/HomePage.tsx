@@ -1,60 +1,19 @@
-import { BRAND, CATEGORIES, formatCLP } from '@pausa/shared';
-import { ArrowRight, BadgeCheck, Loader2, LockKeyhole, Search, Settings2, Square, Store, Telescope } from 'lucide-react';
+import { BRAND, formatCLP } from '@pausa/shared';
+import { ArrowRight, Loader2, Search, Square, Telescope } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { LogoMark } from '../components/Logo';
 import { useAssistant } from '../features/conversation/assistant';
-import { CategoryIcon } from '../features/search/CategoryIcon';
 import { ProductCard } from '../features/search/ProductCard';
 import { RiskResult } from '../features/fraud-protection/RiskResult';
 import { useRanked } from '../features/recommendations/useRanked';
 import { MicButton, RepeatButton, VoiceStatus } from '../features/voice/VoiceControls';
-import { PROFILES, usePreferences } from '../store/preferences';
+import { usePreferences } from '../store/preferences';
 import { useSearch, type StoreProgress } from '../store/search';
 import { StoreProgressList } from '../features/search/StoreProgressList';
 import { SourceSwitch } from '../features/search/SourceSwitch';
 import { AutoVerifyStatus } from '../features/verification/AutoVerifyStatus';
 import { announce } from '../features/voice/speech';
-
-export const EXAMPLES = [
-  'Necesito una lavadora económica',
-  'Busco un celular con letras grandes',
-  'Quiero un refrigerador fácil de usar',
-  'Necesito alimentos para mi perro',
-  'Busco una silla de ruedas',
-  'Quiero comprar un televisor por menos de 250 mil pesos',
-];
-
-function ProfilePicker() {
-  const { profileChosen, applyProfile, set } = usePreferences();
-  if (profileChosen) return null;
-  return (
-    <section aria-labelledby="perfil-titulo" className="card p-5 sm:p-6">
-      <h2 id="perfil-titulo" className="text-xl font-bold text-petrol">
-        ¿Cómo prefieres utilizar {BRAND.name}?
-      </h2>
-      <p className="text-slate-700">Elige una o varias opciones. Puedes cambiarlas cuando quieras.</p>
-      <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {PROFILES.map((p) => (
-          <li key={p.id}>
-            <button type="button" className="chip h-full w-full flex-col items-start !rounded-2xl !py-3" onClick={() => applyProfile(p.id)}>
-              <span className="font-bold">{p.title}</span>
-              <span className="text-sm font-normal text-slate-600">{p.description}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Link to="/accesibilidad" className="btn-ghost">
-          <Settings2 aria-hidden className="h-5 w-5" /> Ajustar en detalle
-        </Link>
-        <button type="button" className="btn-ghost" onClick={() => set({ profileChosen: true })}>
-          Así está bien
-        </button>
-      </div>
-    </section>
-  );
-}
 
 function Conversation() {
   const { messages, quickReplies, send } = useAssistant();
@@ -262,7 +221,7 @@ export function HomePage() {
 
   return (
     <div className="space-y-8">
-      <section aria-labelledby="hero-titulo" className={`${started ? '' : 'pt-2 sm:pt-8'} space-y-5 text-center`}>
+      <section aria-labelledby="hero-titulo" className={`${started ? '' : 'pt-6 sm:pt-16'} space-y-5 text-center`}>
         {!started && (
           <>
             <p className="inline-flex items-center gap-2 rounded-full bg-teal-light/25 px-3 py-1 text-sm font-semibold text-petrol">Modo asistido · una pregunta a la vez</p>
@@ -308,83 +267,7 @@ export function HomePage() {
           <VoiceStatus showTranscript={prefs.transcripts} />
         </div>
         <SourceSwitch />
-        {!started && prefs.voiceSearch && (
-          <p className="mx-auto max-w-2xl text-sm text-slate-600">
-            El micrófono se activa solo cuando lo presionas, después de explicarte cómo funciona. También puedes escribir: todo funciona igual.
-          </p>
-        )}
       </section>
-
-      {!started && (
-        <ul aria-label={`Cómo te ayuda ${BRAND.name}`} className="mx-auto grid max-w-5xl gap-3 sm:grid-cols-3">
-          {[
-            { icon: Store, title: 'Varias tiendas, una conversación', text: 'Comparo comercios chilenos y te digo qué dato falta.' },
-            { icon: BadgeCheck, title: 'Precios revisados en la ficha', text: 'Antes de recomendar, confirmo precio y stock cuando la tienda lo publica.' },
-            { icon: LockKeyhole, title: 'Sin cuentas ni datos bancarios', text: 'Nunca te pido claves, tarjetas ni códigos. Compras en la tienda original.' },
-          ].map(({ icon: Icon, title, text }) => (
-            <li key={title} className="card flex items-start gap-3 p-4">
-              <span className="rounded-2xl bg-teal-light/25 p-2.5 text-teal-dark">
-                <Icon aria-hidden className="h-6 w-6" />
-              </span>
-              <span>
-                <span className="block font-bold text-ink">{title}</span>
-                <span className="block text-slate-700">{text}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {!started && (
-        <>
-          <section aria-labelledby="ejemplos-titulo">
-            <h2 id="ejemplos-titulo" className="text-center text-lg font-bold text-petrol">
-              Puedes pedir, por ejemplo:
-            </h2>
-            <ul className="mt-3 flex flex-wrap justify-center gap-2">
-              {(prefs.fewerOptions ? EXAMPLES.slice(0, 3) : EXAMPLES).map((ex) => (
-                <li key={ex}>
-                  <button type="button" className="chip" onClick={() => submit(ex)}>
-                    “{ex}”
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="categorias-titulo">
-            <h2 id="categorias-titulo" className="text-xl font-bold text-petrol">
-              Categorías
-            </h2>
-            <p className="text-slate-700">Accesos rápidos. También puedes buscar cualquier otro producto.</p>
-            <ul className="mt-3 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
-              {CATEGORIES.filter((c) => c.sampleQuery).map((c) => (
-                <li key={c.id}>
-                  <button type="button" className="card tap flex w-full items-center gap-3 p-4 text-left font-semibold text-petrol hover:border-teal-dark" onClick={() => submit(c.sampleQuery)}>
-                    <CategoryIcon id={c.id} />
-                    {c.label}
-                  </button>
-                </li>
-              ))}
-              <li>
-                <button type="button" className="card tap flex w-full items-center gap-3 p-4 text-left font-semibold text-petrol hover:border-teal-dark" onClick={() => document.getElementById('pausa-search')?.focus()}>
-                  <CategoryIcon id="otros" />
-                  Otros productos
-                </button>
-              </li>
-            </ul>
-          </section>
-
-          <ProfilePicker />
-          {prefs.profileChosen && (
-            <p className="text-center">
-              <Link to="/accesibilidad" className="btn-ghost">
-                <Settings2 aria-hidden className="h-5 w-5" /> Preferencias de accesibilidad
-              </Link>
-            </p>
-          )}
-        </>
-      )}
 
       <Conversation />
       <SearchStatusBox />
