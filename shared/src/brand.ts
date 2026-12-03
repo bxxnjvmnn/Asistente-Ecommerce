@@ -3,7 +3,7 @@
  *
  * Para cambiar el nombre comercial: editar este archivo, los colores de `frontend/src/index.css`
  * (bloque @theme) y `frontend/public/favicon.svg`; luego `npm run brand:audit` lista los textos
- * que todavía mencionan el nombre anterior. Ver docs/MARCA.md.
+ * que todavía mencionan el nombre anterior.
  *
  * NO cambiar aquí nombres internos: herramientas (`searchProducts`…), endpoints (`/api/...`),
  * claves de almacenamiento (`pausa-preferences`), paquetes (`@pausa/shared`) ni tipos.

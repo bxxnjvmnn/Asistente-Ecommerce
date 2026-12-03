@@ -118,7 +118,7 @@ Genera capturas del inicio, los resultados, el diálogo de compra, el resumen en
 
 ## Recorrido alternativo del equipo (VITRINA+, televisor)
 
-Coincide con el recorrido de aceptación de `01_PROYECTO.md` (datos ficticios):
+Con datos ficticios:
 
 1. Escribir o decir **"Quiero comprar un televisor por menos de 200 mil pesos"**.
 2. Entre las opciones aparecen **Smart TV 43" Full HD — $139.990** y **Smart TV 55" 4K UHD — $179.990** (VITRINA+, despacho $4.990).

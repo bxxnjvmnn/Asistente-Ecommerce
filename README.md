@@ -16,7 +16,7 @@ Prototipo para la **Hackathon Tertulias 2026 (Chile)**. Es una demostración loc
 | Módulo | Qué hace hoy | Documento |
 | --- | --- | --- |
 | **PAUSA Search** | **Busca directamente en el buscador de las grandes cadenas de Chile** (Falabella, Paris, Ripley, Sodimac, Easy, Lider, Hites y abc, según la categoría), con Firecrawl v2 (Scrape; Search como complemento): lee cada tarjeta de las listas de las tiendas, muestra los productos apenas llegan con el estado real y el tiempo de cada tienda (las lentas se extraen al final), conserva lo obtenido si una tienda falla, y **confirma automáticamente en su ficha las 3 primeras recomendaciones** (nombre, modelo, variante, precio, precio con condición, disponibilidad, vendedor y enlace). Caché de 10 min y modo demostración. | [docs/FIRECRAWL.md](docs/FIRECRAWL.md) |
-| **PAUSA Compare** | Recomendación determinista (pesos relativos: necesidad 35, precio 25, características 20, despacho 10, facilidad de uso 10, disponibilidad 5) con el presupuesto como restricción principal; excluye lo que la ficha confirma agotado, inexistente u otro producto; costo total solo cuando se conocen precio y despacho; facilidad de uso solo con evidencia; aviso de productos reacondicionados; 3 alternativas y diferencias explicadas en lenguaje sencillo; **el mismo producto en distintas tiendas** agrupado solo con identificadores verificables (código de modelo, o línea + capacidad, sin diferencias de color, tamaño o capacidad); comparador de hasta 3 productos. | [docs/PLAN.md](docs/PLAN.md) |
+| **PAUSA Compare** | Recomendación determinista (pesos relativos: necesidad 35, precio 25, características 20, despacho 10, facilidad de uso 10, disponibilidad 5) con el presupuesto como restricción principal; excluye lo que la ficha confirma agotado, inexistente u otro producto; costo total solo cuando se conocen precio y despacho; facilidad de uso solo con evidencia; aviso de productos reacondicionados; 3 alternativas y diferencias explicadas en lenguaje sencillo; **el mismo producto en distintas tiendas** agrupado solo con identificadores verificables (código de modelo, o línea + capacidad, sin diferencias de color, tamaño o capacidad); comparador de hasta 3 productos. | — |
 | **PAUSA Voice** | Botón **"Ayuda por voz"** en todas las páginas: lee respuestas, resultados, cada página y los controles a los que se llega con Tab, para personas con baja visión. Dictado y lectura en voz alta con la Web Speech API del navegador (es-CL), con **consentimiento informado** antes del primer uso del micrófono (revocable). El micrófono se apaga solo en los pasos sensibles (inicio de sesión y pago). | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | **PAUSA Access** | 5 perfiles combinables, tamaño de texto, alto contraste, fuente legible, botones grandes, menos movimiento, alertas visuales, atajos de teclado. | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | **PAUSA Guía** | Guía flotante con Document Picture-in-Picture (Chrome/Edge de escritorio) y alternativas cuando no está disponible: panel dentro de PAUSA, página `/guia` y ventana aparte sincronizada. 8 etapas de compra y ayuda contextual. | [docs/FLOATING_GUIDE.md](docs/FLOATING_GUIDE.md) |
@@ -134,19 +134,15 @@ scripts/    Revisión de credenciales.
 
 ## Documentación
 
-- [docs/PLAN.md](docs/PLAN.md): arquitectura, decisiones y fases
 - [docs/FIRECRAWL.md](docs/FIRECRAWL.md): búsqueda real, créditos y errores
 - [docs/FLOATING_GUIDE.md](docs/FLOATING_GUIDE.md): guía flotante y guías por comercio
 - [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): accesibilidad y voz
 - [docs/SECURITY.md](docs/SECURITY.md): seguridad, privacidad y PAUSA Protect
 - [docs/DEMO.md](docs/DEMO.md): dos recorridos de demostración (productos reales y respaldo ficticio)
-- [docs/INTEGRACION.md](docs/INTEGRACION.md): contratos entre buscador, interfaz, asistente de voz y guía; estado de las ramas
 - [docs/ELEVENLABS.md](docs/ELEVENLABS.md): guía de integración del agente de voz (rama `feature/elevenlabs`, última etapa)
 - [docs/VALIDACION_MANUAL.md](docs/VALIDACION_MANUAL.md): pruebas manuales paso a paso (aún no realizadas)
-- [docs/MARCA.md](docs/MARCA.md): cómo cambiar el nombre comercial
 - `/privacidad` (en la aplicación): política de privacidad del prototipo
 - [docs/MEDICION_IMPACTO.md](docs/MEDICION_IMPACTO.md): cómo mediremos el impacto
-- [docs/DECLARACION_IA.md](docs/DECLARACION_IA.md): uso de inteligencia artificial en el desarrollo
 
 ## Límites honestos del prototipo
 

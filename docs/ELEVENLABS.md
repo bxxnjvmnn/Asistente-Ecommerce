@@ -88,7 +88,7 @@ Pruebas, siguiendo el modelo de `backend/tests/security.test.ts`:
    - **Voz:** "Javiera".
    - **No pudimos confirmar** en fuentes públicas que exista una voz con ese nombre ni su ID. La documentación pública lista otras voces con acento chileno, como "Matilda" y "Dorothy". Quien tenga la cuenta debe buscarla en la Voice Library, agregarla a "My voices", copiar su **voice ID** y anotarlo en la sección 12.
 2. **Prompt del sistema:**
-   - Partir del de `03_ELEVENLABS.md` (rama `main`).
+   - Redactar un prompt del sistema propio para el agente.
    - Agregar al final, textualmente, las reglas del campo `rules` que imprime `npm run agent:tools -w shared`. Las más importantes:
      - usar solo datos de las herramientas y decir "no informado" cuando falte un dato;
      - una pregunta a la vez, con trato adulto (no infantilizar);

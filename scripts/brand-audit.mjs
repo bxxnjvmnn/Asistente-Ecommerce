@@ -3,7 +3,7 @@
  * Lista las menciones del nombre comercial que NO salen de shared/src/brand.ts.
  * Uso: npm run brand:audit            (nombre actual, leído de brand.ts)
  *      npm run brand:audit -- PAUSA   (otro nombre, por ejemplo el anterior después del cambio)
- * Solo lee archivos; no modifica nada. Ver docs/MARCA.md.
+ * Solo lee archivos; no modifica nada.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
