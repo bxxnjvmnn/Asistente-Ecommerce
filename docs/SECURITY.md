@@ -81,12 +81,13 @@ Las imágenes además deben usar HTTPS.
 Fuentes: [Firecrawl, Zero Data Retention](https://www.firecrawl.dev/blog/zero-data-retention) · [ElevenLabs, retención en Agents](https://elevenlabs.io/docs/eleven-agents/customization/privacy/retention) · [ElevenLabs, Zero Retention Mode](https://elevenlabs.io/docs/eleven-api/resources/zero-retention-mode). Son documentos de los proveedores, leídos a través de un buscador; verificar las condiciones vigentes en sus paneles antes de publicar.
 - El reconocimiento de voz lo hace el navegador; algunos navegadores procesan el audio en servidores del fabricante. Esto se informa en [ACCESSIBILITY.md](ACCESSIBILITY.md).
 
-### Ley 21.719 (protección de datos personales, Chile) — revisión preliminar, no legal
+### Ley 21.719 (protección de datos personales, Chile) — diseño anticipado, sin revisión legal
 
-Esta es una revisión técnica del equipo, **no una revisión legal**. PAUSA **no afirma cumplir** la ley.
+Esta es una revisión técnica del equipo, **no una revisión legal**.
 
 - La Ley 21.719 reemplaza a la Ley 19.628 y crea la Agencia de Protección de Datos Personales. Contempla multas de hasta 20.000 UTM en las infracciones gravísimas ([BCN](https://www.bcn.cl/balance-legislativo/detalle/ficha_LEY_21719_2024-12-13)).
-- **Fecha de entrada en vigencia: las fuentes no coinciden.** La fecha original era el 1 de diciembre de 2026. Una fuente de noviembre de 2026 indica que una ley posterior la postergó al 15 de octubre de 2027 ([Cuatrecasas](https://www.cuatrecasas.com/es/latam/propiedad-intelectual/art/ley-posterga-proteccion-datos-personales)). **Verificar en bcn.cl / leychile.cl antes de cualquier uso con personas reales.**
+- **Entrada en vigencia: 15 de octubre de 2027.** La Ley 21.855, publicada el 23 de noviembre de 2026, postergó la fecha original ([Ley 21.855 en LeyChile, fuente oficial](https://www.bcn.cl/leychile/navegar?idNorma=1230520)).
+- PAUSA se **diseñó anticipadamente considerando las exigencias** de la Ley 21.719. No cuenta con revisión legal ni certificación, y no afirma cumplirla.
 - Lo que PAUSA ya hace y que se relaciona con los principios de la ley:
   - minimización (sin cuentas, sin datos de identificación, sin analítica);
   - información al titular (página de privacidad y consentimiento de voz);

@@ -105,8 +105,15 @@ export function PrivacyPage() {
           Sobre la Ley 21.719
         </h2>
         <p>
-          PAUSA se diseñó con protección de datos desde el diseño: datos mínimos, una finalidad clara, transparencia sobre los proveedores y permiso para la voz. Es un prototipo de hackathon y{' '}
-          <strong>no ha tenido una revisión legal</strong>: no afirmamos que cumpla la Ley 21.719 ni otra normativa.
+          La Ley 21.719 sobre protección de datos personales entrará en vigencia el <strong>15 de octubre de 2027</strong>: la Ley 21.855, publicada el 23 de noviembre de 2026, postergó su fecha original.{' '}
+          <a className="font-semibold text-petrol underline" href="https://www.bcn.cl/leychile/navegar?idNorma=1230520" target="_blank" rel="noopener noreferrer">
+            Ver la Ley 21.855 en la Biblioteca del Congreso Nacional<span className="sr-only"> (se abre en una pestaña nueva)</span>
+          </a>
+          .
+        </p>
+        <p className="mt-2">
+          PAUSA se diseñó anticipadamente considerando las exigencias de esa ley: datos mínimos, una finalidad clara, transparencia sobre los proveedores y permiso informado para la voz. Es un prototipo de hackathon y{' '}
+          <strong>no ha tenido una revisión legal ni una certificación</strong>: no afirmamos que cumpla la Ley 21.719 ni otra normativa.
         </p>
       </section>
     </div>
