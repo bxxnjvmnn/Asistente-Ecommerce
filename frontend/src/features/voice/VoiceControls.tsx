@@ -1,10 +1,10 @@
 import { BRAND } from '@pausa/shared';
-import { Keyboard, Mic, MicOff, Square, Volume2 } from 'lucide-react';
+import { Keyboard, Mic, MicOff, RotateCcw, Square, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Dialog } from '../../components/Dialog';
 import { usePreferences } from '../../store/preferences';
-import { getRecognitionCtor, repeatLast, startListening, stopListening, stopSpeaking, useVoice } from './speech';
+import { recognitionSupport, repeatLast, retryListening, startListening, stopListening, stopSpeaking, useVoice } from './speech';
 
 /**
  * Consentimiento informado antes del primer uso del micrófono: qué pasa con la voz,
@@ -49,14 +49,14 @@ interface MicButtonProps {
 /** Botón de micrófono: activación voluntaria, indicador visible y alternativa escrita. */
 export function MicButton({ onResult, size = 'lg', label = 'Hablar' }: MicButtonProps) {
   const { listening, micBlocked } = useVoice();
-  const supported = Boolean(getRecognitionCtor());
+  const { supported, reason } = recognitionSupport();
   const consent = usePreferences((s) => s.voiceConsent);
   const [asking, setAsking] = useState(false);
   const dims = size === 'lg' ? 'h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem]' : 'h-14 w-14';
 
   if (!supported) {
     return (
-      <button type="button" className={`btn-secondary ${dims} shrink-0 rounded-full !p-0`} disabled aria-label="Búsqueda por voz no disponible en este navegador" title="Tu navegador no permite búsqueda por voz. Puedes escribir.">
+      <button type="button" className={`btn-secondary ${dims} shrink-0 rounded-full !p-0`} disabled aria-label="Búsqueda por voz no disponible en este navegador" title={reason ?? undefined}>
         <MicOff aria-hidden className="h-7 w-7" />
       </button>
     );
@@ -90,9 +90,12 @@ export function MicButton({ onResult, size = 'lg', label = 'Hablar' }: MicButton
 
 /** Estado de voz: escucha, transcripción, subtítulos y errores, siempre por escrito. */
 export function VoiceStatus({ showTranscript = true }: { showTranscript?: boolean }) {
-  const { listening, interim, error, speaking, caption } = useVoice();
+  const { listening, interim, error, canRetry, micBlocked, speaking, caption } = useVoice();
+  const voiceOn = usePreferences((s) => s.voiceSearch);
+  const { supported, reason } = recognitionSupport();
   return (
     <div className="space-y-2">
+      {voiceOn && !supported && !error && <p className="text-center text-sm text-slate-700">{reason}</p>}
       <div role="status" aria-live="polite" className="min-h-0">
         {listening && (
           <p className="flex items-center gap-2 rounded-2xl bg-danger/10 px-4 py-2 font-semibold text-danger">
@@ -106,9 +109,14 @@ export function VoiceStatus({ showTranscript = true }: { showTranscript?: boolea
         )}
       </div>
       {error && (
-        <p role="alert" className="rounded-2xl border-2 border-warn bg-warn/10 px-4 py-2 text-warn-ink">
-          {error}
-        </p>
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-warn bg-warn/10 px-4 py-2 text-warn-ink">
+          <p className="flex-1">{error}</p>
+          {canRetry && !micBlocked && (
+            <button type="button" className="btn-secondary !min-h-11" onClick={retryListening}>
+              <RotateCcw aria-hidden className="h-5 w-5" /> Intentar de nuevo
+            </button>
+          )}
+        </div>
       )}
       {speaking && showTranscript && caption && (
         <div className="flex items-start gap-3 rounded-2xl bg-petrol px-4 py-3 text-white">

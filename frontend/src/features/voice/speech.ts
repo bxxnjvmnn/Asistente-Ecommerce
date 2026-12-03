@@ -6,6 +6,9 @@ import { usePreferences } from '../../store/preferences';
  * - SpeechRecognition / webkitSpeechRecognition para escuchar (es-CL).
  * - speechSynthesis para hablar.
  * El reconocimiento puede usar servicios del navegador y requerir internet: no es local ni offline.
+ *
+ * Diagnóstico real (2026-12-03, ver docs/ACCESSIBILITY.md §4.1): Brave expone `webkitSpeechRecognition` pero
+ * no incluye el servicio de reconocimiento; siempre responde `network` sin enviar audio. Chrome sí se conecta.
  */
 
 interface SpeechRecognitionLike extends EventTarget {
@@ -29,6 +32,18 @@ export function getRecognitionCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/**
+ * ¿Se puede usar el reconocimiento aquí? Brave declara la API pero no la hace funcionar
+ * (`navigator.brave` es su forma pública de identificarse), así que se trata como no disponible.
+ */
+export function recognitionSupport(): { supported: boolean; reason: string | null } {
+  if (!getRecognitionCtor()) return { supported: false, reason: 'Tu navegador no permite búsqueda por voz. Recomendamos Google Chrome de escritorio. Puedes escribir tu solicitud.' };
+  if (typeof navigator !== 'undefined' && 'brave' in navigator) {
+    return { supported: false, reason: 'Brave no ofrece el servicio de reconocimiento de voz. Puedes escribir tu solicitud, o usar Google Chrome o Microsoft Edge para hablar.' };
+  }
+  return { supported: true, reason: null };
+}
+
 export function isSynthesisSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
 }
@@ -38,16 +53,25 @@ const ERROR_MESSAGES: Record<string, string> = {
   'service-not-allowed': 'El navegador no permite el reconocimiento de voz aquí. Puedes escribir tu solicitud.',
   'no-speech': 'No escuché nada. Presiona el micrófono e intenta de nuevo, o escribe tu solicitud.',
   'audio-capture': 'No encontré un micrófono conectado. Puedes escribir tu solicitud.',
-  network: 'El reconocimiento de voz necesita conexión a internet y no pudo conectarse. Puedes escribir tu solicitud.',
+  // No afirmar que la persona no tiene internet: el fallo puede ser del servicio de reconocimiento del navegador.
+  network: 'No pude conectar con el servicio de reconocimiento de voz del navegador. Puede ser un problema momentáneo del servicio. Intenta de nuevo o escribe tu solicitud.',
   aborted: '',
   'language-not-supported': 'Tu navegador no reconoce voz en español de Chile. Puedes escribir tu solicitud.',
+  'bad-grammar': 'No pude escucharte bien. Intenta de nuevo o escribe tu solicitud.',
 };
+
+/** Errores en los que tiene sentido ofrecer "Intentar de nuevo". */
+const RETRYABLE = new Set(['network', 'no-speech', 'audio-capture', 'start-failed', 'unknown']);
 
 interface VoiceState {
   listening: boolean;
   speaking: boolean;
   interim: string;
   error: string | null;
+  /** Código del navegador (`network`, `not-allowed`…), para diagnóstico y para ofrecer reintento. */
+  errorCode: string | null;
+  /** Se puede ofrecer "Intentar de nuevo". */
+  canRetry: boolean;
   /** Texto que PAUSA está diciendo (subtítulo para quien no escucha). */
   caption: string;
   lastSpoken: string;
@@ -61,6 +85,8 @@ export const useVoice = create<VoiceState>()((set) => ({
   speaking: false,
   interim: '',
   error: null,
+  errorCode: null,
+  canRetry: false,
   caption: '',
   lastSpoken: '',
   micBlocked: false,
@@ -68,6 +94,12 @@ export const useVoice = create<VoiceState>()((set) => ({
 }));
 
 let recognition: SpeechRecognitionLike | null = null;
+/** Último destino del texto reconocido, para "Intentar de nuevo". */
+let lastOnFinal: ((text: string) => void) | null = null;
+
+function fail(code: string, message: string): void {
+  useVoice.getState().set({ error: message || null, errorCode: code, canRetry: Boolean(message) && RETRYABLE.has(code) && lastOnFinal !== null, listening: false, interim: '' });
+}
 
 export function stopListening(): void {
   recognition?.abort();
@@ -79,14 +111,16 @@ export function stopListening(): void {
 export function startListening(onFinal: (text: string) => void): void {
   const Ctor = getRecognitionCtor();
   const voice = useVoice.getState();
-  if (!Ctor) {
-    voice.set({ error: 'Tu navegador no permite búsqueda por voz. Recomendamos Google Chrome de escritorio. Puedes escribir tu solicitud.' });
+  const support = recognitionSupport();
+  if (!Ctor || !support.supported) {
+    voice.set({ error: support.reason, errorCode: 'unsupported', canRetry: false });
     return;
   }
   if (voice.micBlocked) {
-    voice.set({ error: 'El micrófono está apagado en este paso para proteger tus datos.' });
+    voice.set({ error: 'El micrófono está apagado en este paso para proteger tus datos.', errorCode: 'blocked', canRetry: false });
     return;
   }
+  lastOnFinal = onFinal;
   // No escuchar mientras PAUSA habla.
   stopSpeaking();
   stopListening();
@@ -95,8 +129,12 @@ export function startListening(onFinal: (text: string) => void): void {
   rec.interimResults = true;
   rec.continuous = false;
   rec.maxAlternatives = 1;
-  rec.onstart = () => useVoice.getState().set({ listening: true, error: null, interim: '' });
+  // Cada manejador ignora eventos de una instancia anterior (por ejemplo, el `end` tardío de una
+  // escucha abortada), para que no apague el indicador ni pierda la referencia de la escucha actual.
+  const current = () => recognition === rec;
+  rec.onstart = () => current() && useVoice.getState().set({ listening: true, error: null, errorCode: null, canRetry: false, interim: '' });
   rec.onresult = (e) => {
+    if (!current()) return;
     let interim = '';
     let final = '';
     for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -108,10 +146,13 @@ export function startListening(onFinal: (text: string) => void): void {
     if (final.trim()) onFinal(final.trim());
   };
   rec.onerror = (e) => {
-    const msg = ERROR_MESSAGES[e.error] ?? 'No pude escucharte bien. Intenta de nuevo o escribe tu solicitud.';
-    useVoice.getState().set({ error: msg || null, listening: false });
+    if (!current()) return;
+    const known = e.error in ERROR_MESSAGES;
+    fail(known ? e.error : 'unknown', known ? ERROR_MESSAGES[e.error] : 'No pude escucharte bien. Intenta de nuevo o escribe tu solicitud.');
+    if (typeof console !== 'undefined') console.info('[voz] error del reconocimiento:', e.error);
   };
   rec.onend = () => {
+    if (!current()) return;
     useVoice.getState().set({ listening: false });
     recognition = null;
   };
@@ -119,8 +160,14 @@ export function startListening(onFinal: (text: string) => void): void {
   try {
     rec.start();
   } catch {
-    useVoice.getState().set({ error: 'No pude iniciar el micrófono. Intenta de nuevo.', listening: false });
+    recognition = null;
+    fail('start-failed', 'No pude iniciar el micrófono. Intenta de nuevo o escribe tu solicitud.');
   }
+}
+
+/** "Intentar de nuevo": vuelve a escuchar con el mismo destino. Requiere el clic de la persona. */
+export function retryListening(): void {
+  if (lastOnFinal) startListening(lastOnFinal);
 }
 
 export function blockMicrophone(blocked: boolean): void {

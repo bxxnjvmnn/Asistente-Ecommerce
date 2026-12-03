@@ -83,6 +83,7 @@ La clave **solo** vive en el backend. Nunca la pongas en el frontend ni uses el 
 | `npm run sample:firecrawl -w backend -- salida.json "consulta"…` | Guarda una muestra real en JSON para verificarla a mano (consume créditos) |
 | `npm run flow:firecrawl -w backend -- salida.json "consulta"…` | Flujo real completo: búsqueda, ranking y verificación automática, con tiempos por etapa y por tienda (consume créditos) |
 | `npm run check:pip` | Prueba real de la guía flotante (Document PiP) en Chrome con ventana visible; requiere `npm run dev` en modo demostración |
+| `npm run check:voice -- chrome voz.wav` | Diagnóstico real del reconocimiento de voz en Chrome o Brave con audio real (ver docs/ACCESSIBILITY.md §4.1) |
 | `npm run brand:audit` | Lista las menciones del nombre comercial fuera de `shared/src/brand.ts` (preparación del cambio de nombre; solo lee) |
 | `npm run agent:tools -w shared` | Imprime las 18 herramientas (nombre, descripción, JSON Schema) y las reglas de datos para configurar el agente de voz |
 

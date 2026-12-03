@@ -65,6 +65,42 @@ Usa la **Web Speech API del navegador**, sin servicios externos de voz (ElevenLa
 - Botón "Repetir" para volver a escuchar la última respuesta.
 - PAUSA no guarda grabaciones ni conversaciones.
 
+### 4.1 Diagnóstico del error "network" (2026-12-03)
+
+**Síntoma reportado en una prueba manual:** al usar el micrófono aparecía "El reconocimiento de voz necesita conexión a internet y no pudo conectarse", con internet funcionando.
+
+**Pruebas realizadas** (`npm run check:voice`): navegadores reales instalados en el equipo y audio real. El audio fue un WAV en español generado con `say`, entregado como micrófono del navegador o reproducido por los parlantes hacia el micrófono real. No se simuló la API.
+
+| Navegador | Resultado |
+| --- | --- |
+| **Brave 1.99 (Chromium 157)** | Reproduce el error exacto: `error=network` a los ~420–470 ms de `start`, **sin enviar audio**, con internet funcionando. Brave expone `webkitSpeechRecognition` pero no incluye el servicio de reconocimiento ([brave-browser#2802](https://github.com/brave/brave-browser/issues/2802)). Además, `SpeechRecognition.available()` responde "available" en la nube, lo que no es cierto. |
+| **Google Chrome 158** | Nunca devolvió `network` en 9 ejecuciones: automatizada, Chrome abierto como usuario, micrófono simulado y micrófono real. Detecta voz (`speechstart`/`speechend`) y termina sin error. **La transcripción llegó vacía en todas las pruebas automatizadas**, también con el motor local. Por eso no se puede afirmar que transcriba bien. Falta la prueba con una persona hablando ([VALIDACION_MANUAL.md](VALIDACION_MANUAL.md#12-consentimiento-y-revocación-del-micrófono)). |
+
+Otras comprobaciones:
+
+- `www.google.com` responde.
+- No hay proxy configurado.
+- `localhost` es un contexto seguro.
+- El permiso del micrófono está concedido.
+- El reconocimiento solo se crea con un clic, nunca en efectos de React, así que `StrictMode` no lo duplica.
+
+**Causa más probable:** la prueba se hizo en **Brave**, que está instalado en el equipo. Si el error aparece en Chrome, anotar la versión y repetir `npm run check:voice -- chrome …`.
+
+**Errores propios corregidos:**
+
+- El mensaje afirmaba que faltaba internet. Ahora dice que no se pudo conectar con el servicio de reconocimiento del navegador y ofrece **"Intentar de nuevo"**, sin quitar la caja de texto.
+- El evento `end` tardío de una escucha anterior apagaba el indicador de la escucha nueva y perdía su referencia (no se podía detener). Ahora cada manejador ignora las instancias anteriores.
+- Brave se detecta con `navigator.brave`, su identificación pública. El micrófono aparece deshabilitado con una explicación visible, sin pasar por el consentimiento para luego fallar.
+- El código de error del navegador queda en la consola (`[voz] error del reconocimiento: network`) para diagnosticar.
+
+**Reconocimiento local (`processLocally`), investigado y no activado:**
+
+- Chrome 158 tiene `SpeechRecognition.available()`, `install()` y `processLocally` ([MDN](https://developer.mozilla.org/docs/Web/API/SpeechRecognition/processLocally)).
+- es-CL aparece como "downloadable". `install({ langs: ['es-CL'], processLocally: true })` lo instaló sin problemas en un perfil temporal.
+- Sin el paquete, el motor local responde `language-not-supported` y **no emite `end`**. PAUSA ya lo trata como error.
+- En Brave el reconocimiento local aparece como "unavailable".
+- Como la transcripción local tampoco se pudo verificar y Brave no la ofrece, no se activa. Queda como opción futura para Chrome, siempre opcional y no como requisito.
+
 ### Lo que entiende la conversación
 
 El motor es de reglas (no un modelo de lenguaje). Entiende, entre otras cosas:

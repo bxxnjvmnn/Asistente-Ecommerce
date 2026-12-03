@@ -16,7 +16,8 @@
     "check:secrets": "node scripts/check-secrets.mjs",
     "test:e2e": "playwright test",
     "check:pip": "tsx scripts/check-pip-chrome.mts",
-    "brand:audit": "node scripts/brand-audit.mjs"
+    "brand:audit": "node scripts/brand-audit.mjs",
+    "check:voice": "tsx scripts/check-voice.mts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

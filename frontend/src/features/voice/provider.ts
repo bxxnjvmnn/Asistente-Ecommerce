@@ -1,6 +1,6 @@
 import type { ToolName, ToolResult } from '@pausa/shared';
 import { create } from 'zustand';
-import { getRecognitionCtor, isSynthesisSupported, speak, startListening, stopListening, stopSpeaking } from './speech';
+import { isSynthesisSupported, recognitionSupport, speak, startListening, stopListening, stopSpeaking } from './speech';
 
 /**
  * Arquitectura de voz desacoplada.
@@ -31,7 +31,7 @@ export interface SpeechProvider {
 export const webSpeechProvider: SpeechProvider = {
   id: 'web-speech',
   label: 'Voz del navegador (Web Speech API)',
-  canListen: () => Boolean(getRecognitionCtor()),
+  canListen: () => recognitionSupport().supported,
   canSpeak: () => isSynthesisSupported(),
   listen: startListening,
   stopListening,

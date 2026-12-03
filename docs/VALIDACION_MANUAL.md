@@ -187,6 +187,8 @@ Con el micrófono sin usar (o con el permiso del navegador denegado):
 | 12.1 | Primer clic en el micrófono: aparece **"Antes de usar el micrófono"** y el micrófono **no** se enciende todavía | ☐ |
 | 12.2 | **"Prefiero escribir"**: se cierra, el micrófono sigue apagado y el foco vuelve al botón | ☐ |
 | 12.3 | **"Entiendo, activar el micrófono"**: Chrome pide permiso; tras aceptarlo, dicta en español | ☐ |
+| 12.3b | En **Brave**: el micrófono aparece deshabilitado y bajo el buscador se lee "Brave no ofrece el servicio de reconocimiento de voz…" | ☐ |
+| 12.3c | Si aparece un error del servicio de voz: el aviso no dice que falte internet, ofrece "Intentar de nuevo" y la caja de texto sigue disponible | ☐ |
 | 12.4 | Siguientes usos: ya no pregunta | ☐ |
 | 12.5 | Accesibilidad → **"Permiso para usar el micrófono"** apagado → el micrófono vuelve a mostrar la explicación | ☐ |
 | 12.6 | "Borrar todo lo guardado" también borra el permiso | ☐ |
