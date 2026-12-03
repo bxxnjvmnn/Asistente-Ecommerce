@@ -1,5 +1,43 @@
-import { Mic, MicOff, Square, Volume2 } from 'lucide-react';
+import { Keyboard, Mic, MicOff, Square, Volume2 } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { Dialog } from '../../components/Dialog';
+import { usePreferences } from '../../store/preferences';
 import { getRecognitionCtor, repeatLast, startListening, stopListening, stopSpeaking, useVoice } from './speech';
+
+/**
+ * Consentimiento informado antes del primer uso del micrófono: qué pasa con la voz,
+ * quién la procesa y la alternativa escrita. Se puede retirar en Accesibilidad.
+ */
+export function VoiceConsentDialog({ open, onAccept, onClose }: { open: boolean; onAccept: () => void; onClose: () => void }) {
+  return (
+    <Dialog open={open} onClose={onClose} title="Antes de usar el micrófono">
+      <div className="space-y-3">
+        <ul className="list-disc space-y-1.5 pl-5 text-ink">
+          <li>El micrófono se enciende solo cuando presionas el botón y se apaga al terminar tu frase.</li>
+          <li>
+            El reconocimiento de voz lo hace <strong>tu navegador</strong>. En Google Chrome, el audio se envía a los servicios de Google para convertirlo en texto.
+          </li>
+          <li>PAUSA recibe solo el texto. No guarda grabaciones ni la conversación: se borra al recargar la página.</li>
+          <li>No digas contraseñas, claves, códigos SMS ni datos de tarjetas. PAUSA nunca los pide.</li>
+          <li>Puedes escribir en vez de hablar: todo funciona igual.</li>
+        </ul>
+        <p className="text-sm text-slate-700">
+          Puedes retirar este permiso en <Link to="/accesibilidad" className="font-semibold text-teal-dark underline" onClick={onClose}>Accesibilidad</Link>. Más información en{' '}
+          <Link to="/privacidad" className="font-semibold text-teal-dark underline" onClick={onClose}>Privacidad</Link>.
+        </p>
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button type="button" className="btn-primary" onClick={onAccept}>
+            <Mic aria-hidden className="h-5 w-5" /> Entiendo, activar el micrófono
+          </button>
+          <button type="button" className="btn-secondary" onClick={onClose}>
+            <Keyboard aria-hidden className="h-5 w-5" /> Prefiero escribir
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
 
 interface MicButtonProps {
   onResult: (text: string) => void;
@@ -11,6 +49,8 @@ interface MicButtonProps {
 export function MicButton({ onResult, size = 'lg', label = 'Hablar' }: MicButtonProps) {
   const { listening, micBlocked } = useVoice();
   const supported = Boolean(getRecognitionCtor());
+  const consent = usePreferences((s) => s.voiceConsent);
+  const [asking, setAsking] = useState(false);
   const dims = size === 'lg' ? 'h-16 w-16 sm:h-[4.5rem] sm:w-[4.5rem]' : 'h-14 w-14';
 
   if (!supported) {
@@ -21,9 +61,19 @@ export function MicButton({ onResult, size = 'lg', label = 'Hablar' }: MicButton
     );
   }
   return (
+    <>
+    <VoiceConsentDialog
+      open={asking}
+      onClose={() => setAsking(false)}
+      onAccept={() => {
+        usePreferences.getState().set({ voiceConsent: true });
+        setAsking(false);
+        startListening(onResult);
+      }}
+    />
     <button
       type="button"
-      onClick={() => (listening ? stopListening() : startListening(onResult))}
+      onClick={() => (listening ? stopListening() : consent ? startListening(onResult) : setAsking(true))}
       disabled={micBlocked}
       aria-pressed={listening}
       aria-label={listening ? 'Dejar de escuchar' : micBlocked ? 'Micrófono apagado en este paso' : label}
@@ -33,6 +83,7 @@ export function MicButton({ onResult, size = 'lg', label = 'Hablar' }: MicButton
     >
       {listening ? <Square aria-hidden className="h-7 w-7" fill="currentColor" /> : micBlocked ? <MicOff aria-hidden className="h-7 w-7" /> : <Mic aria-hidden className="h-8 w-8" />}
     </button>
+    </>
   );
 }
 

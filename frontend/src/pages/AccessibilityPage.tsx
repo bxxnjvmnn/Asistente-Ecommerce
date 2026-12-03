@@ -121,6 +121,7 @@ export function AccessibilityPage() {
 
         <Group icon={<Keyboard aria-hidden className="h-6 w-6" />} title="Utilizar sin escribir demasiado">
           <Toggle k="voiceSearch" label="Búsqueda por voz" hint="Muestra el botón de micrófono." />
+          <Toggle k="voiceConsent" label="Permiso para usar el micrófono" hint="Si lo apagas, PAUSA vuelve a explicarte cómo funciona la voz antes de encender el micrófono." />
           <Toggle k="quickButtons" label="Botones de respuesta rápida" />
           <Toggle k="keyboardShortcuts" label="Atajos de teclado" />
           {prefs.keyboardShortcuts && (

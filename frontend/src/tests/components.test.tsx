@@ -68,14 +68,18 @@ describe('Página principal', () => {
     mockApi();
     renderApp();
     expect(screen.getByRole('heading', { level: 1, name: '¿Qué necesitas comprar hoy?' })).toBeInTheDocument();
-    expect(screen.getByText('Buscaremos por ti en diferentes tiendas y te ayudaremos a elegir.')).toBeInTheDocument();
+    expect(screen.getByText(/Busco en varias tiendas, reviso los precios en la ficha/)).toBeInTheDocument();
     expect(screen.getByLabelText('Escribe lo que necesitas')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Buscar por voz|no disponible/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Necesito una lavadora económica/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Movilidad/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '¿Cómo prefieres utilizar PAUSA?' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Principal' });
-    for (const n of ['Inicio', 'Mis comparaciones', 'Comprar seguro', 'Accesibilidad']) expect(within(nav).getByRole('link', { name: new RegExp(n) })).toBeInTheDocument();
+    for (const n of ['Comparaciones', 'Comprar seguro', 'Accesibilidad']) expect(within(nav).getByRole('link', { name: new RegExp(n) })).toBeInTheDocument();
+    // Dos modalidades en la misma plataforma.
+    const modes = screen.getByRole('navigation', { name: 'Modalidad' });
+    expect(within(modes).getByRole('link', { name: /Modo asistido/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(modes).getByRole('link', { name: /Modo exploración/ })).toBeInTheDocument();
     expect(await screen.findByText('Modo demostración: productos y precios ficticios')).toBeInTheDocument();
   });
 
@@ -313,6 +317,8 @@ describe('Voz', () => {
     const user = userEvent.setup();
     renderApp('/');
     await user.click(screen.getByRole('button', { name: 'Buscar por voz' }));
+    // Primero, el consentimiento informado.
+    await user.click(await screen.findByRole('button', { name: /Entiendo, activar el micrófono/ }));
     expect(await screen.findByText(/No tengo permiso para usar el micrófono/)).toBeInTheDocument();
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
   });
@@ -336,8 +342,29 @@ describe('Voz', () => {
     (window as unknown as { webkitSpeechRecognition: unknown }).webkitSpeechRecognition = FakeRec;
     const user = userEvent.setup();
     renderApp('/');
+    usePreferences.setState({ voiceConsent: true });
     await user.click(screen.getByRole('button', { name: 'Buscar por voz' }));
     expect(await within(await screen.findByRole('log')).findByText(/¿Cuánto te gustaría gastar como máximo\?/)).toBeInTheDocument();
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
+  });
+
+  it('el micrófono no se enciende sin consentimiento; "Prefiero escribir" lo mantiene apagado', async () => {
+    mockApi();
+    let started = 0;
+    class FakeRec {
+      lang = ''; interimResults = false; continuous = false; maxAlternatives = 1;
+      onresult = null; onend = null; onstart = null; onerror = null;
+      start() { started++; }
+      stop() {} abort() {}
+    }
+    (window as unknown as { webkitSpeechRecognition: unknown }).webkitSpeechRecognition = FakeRec;
+    const user = userEvent.setup();
+    renderApp('/');
+    await user.click(screen.getByRole('button', { name: 'Buscar por voz' }));
+    expect(await screen.findByText(/el audio se envía a los servicios de Google/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Prefiero escribir/ }));
+    expect(started).toBe(0);
+    expect(usePreferences.getState().voiceConsent).toBe(false);
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
   });
 });

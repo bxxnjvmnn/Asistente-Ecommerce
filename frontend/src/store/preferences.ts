@@ -35,6 +35,8 @@ export interface Preferences {
   voiceURI: string | null;
   preferHomeDelivery: boolean;
   profileChosen: boolean;
+  /** La persona leyó y aceptó cómo funciona el dictado por voz (se puede retirar). */
+  voiceConsent: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -60,6 +62,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   voiceURI: null,
   preferHomeDelivery: false,
   profileChosen: false,
+  voiceConsent: false,
 };
 
 export type ProfileId = 'see' | 'understand' | 'noHearing' | 'lessTyping' | 'stepByStep';

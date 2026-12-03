@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { Dialog } from '../../components/Dialog';
 import { MerchantBadge } from '../../components/MerchantBadge';
 import { PriceBlock } from '../../components/PriceBlock';
+import { VerificationBadge } from '../verification/VerificationBadge';
 import { ProductImage } from '../../components/ProductImage';
 import { useSearch } from '../../store/search';
 import { useUi } from '../../store/ui';
@@ -36,6 +37,7 @@ export function ProductDetailsDialog() {
         <div className="space-y-4 md:col-span-2">
           <ProductImage src={p.imageUrl} alt={p.title} category={p.category} className="h-56" />
           <PriceBlock product={p} large />
+          <VerificationBadge product={p} showDetail />
           <MerchantBadge product={p} />
         </div>
         <div className="md:col-span-3">

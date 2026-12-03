@@ -42,7 +42,7 @@ test.describe('Accesibilidad', () => {
       await expect(page.getByRole('dialog')).toBeVisible();
       await axe(page, `diálogo comprar con ayuda (${variant})`);
       await page.keyboard.press('Escape');
-      for (const path of ['/explorar', '/comparar', '/comprar-seguro', '/accesibilidad', '/guia', '/vitrina/carro', '/vitrina/p/demo-001']) {
+      for (const path of ['/explorar', '/comparar', '/comprar-seguro', '/accesibilidad', '/privacidad', '/guia', '/vitrina/carro', '/vitrina/p/demo-001']) {
         await page.goto(path);
         await expect(page.locator('h1').first()).toBeVisible();
         await axe(page, `${path} (${variant})`);

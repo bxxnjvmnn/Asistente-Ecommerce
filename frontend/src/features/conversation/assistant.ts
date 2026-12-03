@@ -1,4 +1,7 @@
-import { analyzeRisk, formatCLP, rankProducts, type RankedProduct, type RiskAnalysis } from '@pausa/shared';
+import { analyzeRisk, formatCLP, type RankedProduct, type RiskAnalysis } from '@pausa/shared';
+import { rankFrom } from '../recommendations/useRanked';
+import { ensureAutoVerify, verificationSummary } from '../verification/autoVerify';
+import { useHealth } from '../../store/health';
 import { create } from 'zustand';
 import { useAnnouncer } from '../../store/announcer';
 import { useCompare } from '../../store/compare';
@@ -34,9 +37,7 @@ export function initialVisibleCount(): number {
 }
 
 export function currentRanked(): RankedProduct[] {
-  const { products, criteria } = useSearch.getState();
-  if (!criteria) return [];
-  return rankProducts(products, { query: criteria.productTerm, budgetMax: criteria.budgetMax, requiredFeatures: criteria.requiredFeatures, preferences: criteria.preferences });
+  return rankFrom(useSearch.getState());
 }
 
 function visibleRanked(): RankedProduct[] {
@@ -99,10 +100,20 @@ export const useAssistant = create<AssistantState>()((set, get) => {
             }
             const recommendable = ranked.filter((x) => !x.excludedReason);
             const k = Math.min(st.visibleCount, ranked.length);
-            const first = ranked[0];
             const budgetText = st.criteria?.budgetMax ? ` ${recommendable.length} dentro de tu presupuesto de ${formatCLP(st.criteria.budgetMax)}.` : '';
+            const willVerify = st.mode === 'firecrawl' && (useHealth.getState().health?.limits.autoVerifyTop ?? 0) > 0;
+            const intro = `Encontré ${ranked.length} ${ranked.length === 1 ? 'opción' : 'opciones'}${st.mode === 'demo' ? ' de demostración' : ''}.${budgetText}`;
+            if (willVerify) {
+              // Primero se revisan las fichas de las mejores alternativas; los resultados ya están a la vista.
+              pausaSays(`${intro} Antes de recomendarte, estoy revisando en la ficha de cada tienda el precio y el stock de las ${Math.min(k, 3)} mejores opciones.`);
+              await ensureAutoVerify();
+              if (useSearch.getState().criteria?.query !== st.criteria?.query) break;
+            }
+            const final = currentRanked();
+            const first = final[0];
+            const verified = willVerify ? verificationSummary(final) : null;
             pausaSays(
-              `Encontré ${ranked.length} ${ranked.length === 1 ? 'opción' : 'opciones'}${st.mode === 'demo' ? ' de demostración' : ''}.${budgetText} Te muestro ${k === 1 ? 'la más adecuada' : `las ${k} más adecuadas`}. La opción 1 es ${first.product.title}, ${first.product.price !== null ? formatCLP(first.product.price) : 'sin precio informado'}, en ${first.product.merchant.name}. ${first.explanation}`,
+              `${willVerify ? '' : `${intro} `}Te muestro ${k === 1 ? 'la más adecuada' : `las ${k} más adecuadas`}. ${verified ? `${verified} ` : ''}La opción 1 es ${first.product.title}, ${first.product.price !== null ? formatCLP(first.product.price) : 'sin precio informado'}, en ${first.product.merchant.name}. ${first.explanation}`,
             );
             if (usePreferences.getState().quickButtons) set({ quickReplies: ['¿Cuál es más económica?', '¿Cuál es más fácil de usar?', 'Quiero la primera', 'Mostrar más alternativas'] });
             break;

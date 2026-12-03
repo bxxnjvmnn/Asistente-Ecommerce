@@ -1,4 +1,4 @@
-import { parseQuery, type ParsedQuery, type PriceCheckResponse, type ProductResult, type SearchResponse, type SearchSource, type SearchWarning } from '@pausa/shared';
+import { assessPriceCheck, parseQuery, type ParsedQuery, type PriceCheckResponse, type ProductResult, type ProductVerification, type SearchResponse, type SearchSource, type SearchWarning } from '@pausa/shared';
 import { create } from 'zustand';
 import { ApiRequestError, searchProducts } from '../services/api';
 
@@ -34,6 +34,14 @@ interface SearchState {
   progress: StoreProgress[];
   /** Confirmaciones de precio en la ficha, por id de producto. */
   priceChecks: Record<string, PriceCheckResponse>;
+  /** Evaluación de cada ficha revisada (nombre, modelo, variante, precios, stock, vendedor, enlace). */
+  verifications: Record<string, ProductVerification>;
+  /** Fichas que se están revisando ahora. */
+  verifying: Record<string, true>;
+  /** Estado de la verificación automática de las mejores alternativas. */
+  autoVerify: { status: 'idle' | 'running' | 'done'; checked: number; planned: number };
+  /** Tiempos reales de la última búsqueda (ms). */
+  timings: SearchResponse['timings'];
   incomplete: boolean;
   fetchedAt: string | null;
   cached: boolean;
@@ -42,6 +50,9 @@ interface SearchState {
   visibleCount: number;
   selectedId: string | null;
   controller: AbortController | null;
+  /** Fuente elegida por la persona: catálogo ficticio aunque la búsqueda real esté disponible. */
+  preferDemo: boolean;
+  setPreferDemo: (v: boolean) => void;
 
   run: (input: { query: string; budgetMax?: number | null; preferences?: Partial<ParsedQuery['preferences']>; demo?: boolean; category?: string | null }) => Promise<void>;
   cancel: () => void;
@@ -53,6 +64,10 @@ interface SearchState {
   select: (id: string | null) => void;
   /** Aplica una confirmación de precio: si la ficha publica un único precio distinto, ese pasa a ser el precio. */
   applyPriceCheck: (id: string, check: PriceCheckResponse) => void;
+  /** Registra que una ficha no se pudo revisar (sin tocar los datos del producto). */
+  markPending: (id: string, detail: string) => void;
+  setVerifying: (id: string, on: boolean) => void;
+  setAutoVerify: (v: SearchState['autoVerify']) => void;
   reset: () => void;
 }
 
@@ -66,6 +81,10 @@ const initial = {
   sources: [],
   progress: [] as StoreProgress[],
   priceChecks: {} as Record<string, PriceCheckResponse>,
+  verifications: {} as Record<string, ProductVerification>,
+  verifying: {} as Record<string, true>,
+  autoVerify: { status: 'idle' as const, checked: 0, planned: 0 },
+  timings: null as SearchResponse['timings'],
   incomplete: false,
   fetchedAt: null,
   cached: false,
@@ -78,7 +97,11 @@ const initial = {
 export const useSearch = create<SearchState>()((set, get) => ({
   ...initial,
 
-  run: async ({ query, budgetMax, preferences, demo, category }) => {
+  preferDemo: false,
+  setPreferDemo: (preferDemo) => set({ preferDemo }),
+
+  run: async ({ query, budgetMax, preferences, demo: demoArg, category }) => {
+    const demo = demoArg ?? (get().preferDemo || undefined);
     // Cancela la búsqueda anterior si sigue en curso (búsquedas obsoletas).
     get().controller?.abort();
     const controller = new AbortController();
@@ -118,6 +141,7 @@ export const useSearch = create<SearchState>()((set, get) => ({
         incomplete: response.incomplete,
         fetchedAt: response.fetchedAt,
         cached: response.cached,
+        timings: response.timings ?? null,
         statusMessage: response.products.length ? 'Ya encontré algunas opciones' : 'No encontré productos para esa búsqueda',
         controller: null,
       });
@@ -159,6 +183,11 @@ export const useSearch = create<SearchState>()((set, get) => ({
   applyPriceCheck: (id, check) =>
     set((s) => ({
       priceChecks: { ...s.priceChecks, [id]: check },
+      // Se evalúa contra lo que PAUSA mostró antes de aplicar la ficha.
+      verifications: (() => {
+        const listing = s.products.find((p) => p.id === id);
+        return listing ? { ...s.verifications, [id]: assessPriceCheck(listing, check) } : s.verifications;
+      })(),
       products: s.products.map((p) => {
         if (p.id !== id) return p;
         const price = check.status === 'different' && check.pagePrice !== null ? check.pagePrice : p.price;
@@ -171,6 +200,28 @@ export const useSearch = create<SearchState>()((set, get) => ({
         };
       }),
     })),
+  markPending: (id, detail) =>
+    set((s) => ({
+      verifications: {
+        ...s.verifications,
+        [id]: {
+          state: 'pending',
+          label: 'Pendiente de confirmación',
+          detail,
+          checkedAt: new Date().toISOString(),
+          pagePrice: null,
+          checks: { name: 'unknown', model: 'unknown', variant: 'unknown', price: 'unknown', conditionalPrice: 'unknown', availability: 'unknown', seller: 'unknown', link: 'unknown' },
+        },
+      },
+    })),
+  setVerifying: (id, on) =>
+    set((s) => {
+      const v = { ...s.verifying };
+      if (on) v[id] = true;
+      else delete v[id];
+      return { verifying: v };
+    }),
+  setAutoVerify: (autoVerify) => set({ autoVerify }),
   reset: () => {
     get().controller?.abort();
     set({ ...initial });

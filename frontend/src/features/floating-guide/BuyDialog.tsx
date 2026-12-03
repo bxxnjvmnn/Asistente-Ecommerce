@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Dialog } from '../../components/Dialog';
 import { ApiRequestError, getGuide, verifyPrice } from '../../services/api';
+import { VerificationChecks } from '../verification/VerificationBadge';
 import { useSearch } from '../../store/search';
 import { useGuide } from '../../store/guide';
 import { useUi } from '../../store/ui';
@@ -31,6 +32,8 @@ export function BuyDialog() {
   const [confirmedWarn, setConfirmedWarn] = useState(false);
   useEffect(() => setConfirmedWarn(false), [product?.id]);
   const priceCheck = useSearch((s) => (product ? s.priceChecks[product.id] : undefined));
+  const verification = useSearch((s) => (product ? s.verifications[product.id] : undefined));
+  const autoChecking = useSearch((s) => (product ? Boolean(s.verifying[product.id]) : false));
   const [checking, setChecking] = useState(false);
   const [checkErr, setCheckErr] = useState<string | null>(null);
 
@@ -121,14 +124,24 @@ export function BuyDialog() {
               <p role="status" className={`mt-2 flex items-start gap-2 rounded-2xl p-3 ${priceCheck.status === 'match' ? 'bg-ok/10' : 'bg-warn/10 text-warn-ink'}`}>
                 {priceCheck.status === 'match' ? <BadgeCheck aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-ok" /> : <AlertTriangle aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />}
                 <span>
-                  {priceCheck.message} <span className="text-sm">(revisado el {new Date(priceCheck.checkedAt).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })})</span>
+                  {verification ? verification.detail : priceCheck.message} <span className="text-sm">(revisado el {new Date(priceCheck.checkedAt).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })})</span>
                 </span>
               </p>
             ) : (
-              <button type="button" className="btn-secondary mt-2 w-full" onClick={() => void confirmPrice()} disabled={checking}>
-                {checking ? <Loader2 aria-hidden className="h-5 w-5 animate-spin" /> : <BadgeCheck aria-hidden className="h-5 w-5" />}
-                {checking ? 'Revisando la ficha…' : 'Confirmar precio en la ficha de la tienda'}
-              </button>
+              <>
+                {verification && <p className="mt-2 rounded-2xl bg-slate-100 p-3 text-ink">{verification.detail}</p>}
+                <button type="button" className="btn-secondary mt-2 w-full" onClick={() => void confirmPrice()} disabled={checking || autoChecking}>
+                  {checking || autoChecking ? <Loader2 aria-hidden className="h-5 w-5 animate-spin motion-reduce:animate-none" /> : <BadgeCheck aria-hidden className="h-5 w-5" />}
+                  {checking || autoChecking ? 'Revisando la ficha…' : verification ? 'Intentar confirmar de nuevo' : 'Confirmar precio en la ficha de la tienda'}
+                </button>
+              </>
+            )}
+            {verification && priceCheck && (
+              <details className="mt-2">
+                <summary className="cursor-pointer font-semibold text-teal-dark">Qué revisé en la ficha</summary>
+                <VerificationChecks verification={verification} />
+                <p className="mt-1 text-sm text-slate-600">"Sin confirmar" significa que la ficha no publica ese dato de forma legible: revísalo en la tienda.</p>
+              </details>
             )}
             {checkErr && <p role="alert" className="mt-2 text-warn-ink">{checkErr}</p>}
           </section>

@@ -12,7 +12,7 @@ export function LogoMark({ className = 'h-10 w-10', title }: { className?: strin
   );
 }
 
-export function Logo({ compact = false }: { compact?: boolean }) {
+export function Logo({ compact = false, taglineClass = 'block' }: { compact?: boolean; taglineClass?: string }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <LogoMark className={compact ? 'h-8 w-8' : 'h-10 w-10'} />
@@ -20,7 +20,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
         <span className="block text-xl font-extrabold tracking-tight text-petrol">
           PAUSA <span className="text-teal-dark">AI</span>
         </span>
-        {!compact && <span className="block text-xs font-medium text-slate-600">Todas las tiendas. Una sola conversación.</span>}
+        {!compact && <span className={`${taglineClass} text-xs font-medium text-slate-600`}>Todas las tiendas. Una sola conversación.</span>}
       </span>
     </span>
   );
