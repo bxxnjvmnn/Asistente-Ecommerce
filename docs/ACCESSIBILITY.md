@@ -88,11 +88,30 @@ El motor es de reglas (no un modelo de lenguaje). Entiende, entre otras cosas:
 | Las adaptaciones cambian la interfaz de verdad: "Muy grande" aumenta el texto ≥ 1,4×, alto contraste cambia los colores, y ambos se mantienen al recargar | Playwright | Pasa |
 | Recorrido completo con teclado: enlace de salto, búsqueda, abrir "Comprar con ayuda", el foco **queda dentro del diálogo** al tabular, Escape lo cierra y el foco vuelve al botón, foco visible | Playwright | Pasa, tras corregir: Chrome dejaba salir el foco del diálogo hacia la barra del navegador |
 | Navegador sin reconocimiento de voz: botón de micrófono deshabilitado con nombre que lo explica, búsqueda escrita completa, respuestas de PAUSA escritas en la conversación (transcripción), región `aria-live` presente | Playwright | Pasa |
+| axe-core también en `/privacidad` y en el **diálogo de consentimiento de voz** (además, el diálogo se cierra con Escape y el foco vuelve al micrófono) | `e2e/accesibilidad.spec.ts` | Pasa (2026-12-02) |
+| **Reducir movimiento:** con la preferencia del sistema (`prefers-reduced-motion`) y con el interruptor de PAUSA, las transiciones de los botones quedan en ~0 s | Playwright | Pasa |
+| Estado de verificación de cada producto escrito en la tarjeta (no solo con color); conversación con `role="log"` y regiones `aria-live="polite"` | Playwright | Pasa |
+| Celular (Pixel 7): menú secundario plegable con `aria-expanded`, modos asistido/exploración visibles, sin desbordes con texto "Muy grande" | Playwright | Pasa |
 | Estado de la búsqueda: texto real por tienda ("Revisé 3 de 5 páginas de tiendas. Llevo 12 productos"), en región `aria-live="polite"`; la voz avisa los primeros resultados solo si la persona activó la lectura en voz alta | Revisión de código y prueba real con Firecrawl | Implementado; sin prueba con lector de pantalla |
 
-## 6. Pendiente (no realizado)
+## 6. Protocolo manual con VoiceOver (preparado, **no ejecutado**)
 
-- Pruebas con **NVDA** (Windows), **VoiceOver** (macOS/iOS) y **TalkBack** (Android).
+Para macOS con Safari o Chrome. Activar VoiceOver con ⌘ + F5. Anotar en cada paso: qué se anunció, si fue comprensible y si hubo que adivinar.
+
+1. **Inicio:** con VO + U → Puntos de referencia, deben aparecer "Modalidad", "Principal" (o el botón "Menú"), el contenido principal y el pie. Usar el enlace "Saltar al contenido".
+2. **Modo asistido:** escribir "televisor hasta 200 mil" y Enter. Debe anunciarse el avance ("Revisé…") sin mover el foco, y después la respuesta de PAUSA en el registro de la conversación.
+3. **Tarjetas:** con VO + Comando + H, recorrer los encabezados de los productos. Cada tarjeta debe leer el nombre, el precio, el estado de la verificación en texto y los botones con nombres distintos.
+4. **Comprar con ayuda:** abrir el diálogo. El foco debe quedar dentro y leerse el título. Escape lo cierra y el foco vuelve al botón.
+5. **Consentimiento de voz:** presionar el micrófono por primera vez. Debe leerse el diálogo completo, y "Ahora no" debe volver al micrófono.
+6. **Guía:** activar la guía dentro de PAUSA. Debe leerse el paso, las casillas de confirmación y que "Ya lo hice" está deshabilitado hasta marcarlas. Repetir en la ventana flotante (Chrome): comprobar si VoiceOver entra a la ventana PiP (no verificado).
+7. **Exploración:** usar los filtros y el orden con el teclado. El cambio en el número de resultados debe anunciarse.
+8. **Accesibilidad:** los interruptores deben anunciar "activado" o "desactivado".
+
+Repetir con iOS (Safari, gestos) y con el texto ampliado del sistema.
+
+## 7. Pendiente (no realizado)
+
+- Pruebas con **NVDA** (Windows), **VoiceOver** (macOS/iOS: protocolo en la sección 6, no ejecutado) y **TalkBack** (Android).
 - Revisión manual de contraste de cada combinación (axe solo revisa lo que está en pantalla en cada prueba; no cubre estados como el foco sobre cada botón ni todas las alertas).
 - axe-core detecta alrededor de un tercio de los problemas de accesibilidad: que pase **no** significa que la interfaz sea accesible.
 - Ampliación del sistema al 200–400 % y modo de alto contraste de Windows.

@@ -11,6 +11,10 @@ El asistente participó en:
 - La verificación de una muestra de productos contra sus fichas públicas (una solicitud por ficha, sin evadir bloqueos).
 - La revisión pública de las páginas de resultados de Falabella, Ripley y Paris para las guías (con los resultados y límites descritos en [FLOATING_GUIDE.md](FLOATING_GUIDE.md)).
 - La redacción de esta documentación.
+- En la segunda etapa:
+  - los flujos reales con Firecrawl (búsqueda + verificación automática) y el registro de sus tiempos;
+  - la prueba de la ventana flotante en Chrome con ventana visible (automatizada con Playwright);
+  - la revisión de la documentación pública del SDK de ElevenLabs y de fuentes sobre la Ley 21.719 (sin valor de revisión legal).
 
 El equipo humano:
 
@@ -42,4 +46,4 @@ A pesar del nombre, **PAUSA no usa modelos de lenguaje ni APIs de IA en su funci
 
 Se eligió así para que las respuestas sean predecibles y explicables, para no enviar conversaciones a terceros y para que ningún texto de una página o mensaje pueda cambiar el comportamiento del asistente.
 
-El equipo está integrando un agente de voz de **ElevenLabs** (módulo de otro integrante, no incluido en esta rama). Para que no invente datos, solo podrá conocer productos mediante las herramientas de [INTEGRACION.md](INTEGRACION.md), que devuelven datos de las tiendas y marcan lo desconocido. Cuando se integre, se documentará aquí: qué datos recibe, qué proveedor, y qué salvaguardas evitan que invente precios o características.
+El agente de voz de **ElevenLabs** se conectará en la última etapa (no está instalado). Para que no invente datos, solo podrá conocer productos mediante las 18 herramientas de [INTEGRACION.md](INTEGRACION.md), que devuelven datos de las tiendas y marcan lo desconocido. Los pasos están en [ELEVENLABS.md](ELEVENLABS.md). Cuando se integre, se documentará aquí: qué datos recibe, qué proveedor, y qué salvaguardas evitan que invente precios o características.

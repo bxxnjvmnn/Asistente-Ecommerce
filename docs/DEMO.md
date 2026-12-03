@@ -105,11 +105,21 @@ Coincide con el recorrido de aceptación de `01_PROYECTO.md` (datos ficticios):
 
 Solo si hay API Key y créditos, y después de probarla antes de la presentación:
 
-1. En `backend/.env`: `FIRECRAWL_API_KEY=…` y `DEMO_MODE=false`. Reiniciar `npm run dev`.
+1. En `backend/.env`: `FIRECRAWL_API_KEY=…` y `DEMO_MODE=false`. Reiniciar `npm run dev`. Con la clave configurada, el selector **"Tiendas reales / Demostración"** de Inicio y Exploración permite cambiar de fuente sin reiniciar; el modo demostración nunca usa Firecrawl.
 2. Buscar algo concreto, por ejemplo **"hervidor eléctrico hasta 30 lucas"**. Una búsqueda nueva tarda entre 10 y 50 segundos.
 3. Explicar que los resultados llegan de a poco, con el estado real de cada tienda ("Sodimac: 6 productos · Hites: revisando…"), que cada uno enlaza a la tienda real y que los datos que la tienda no informa se muestran como tales.
-4. En "Comprar con ayuda", presionar **"Confirmar precio en la ficha de la tienda"** (1 crédito): PAUSA compara el precio de la lista con el de la ficha. En las pruebas, una lista de Lider estaba desactualizada y la confirmación lo detectó.
-5. **No usar vestuario** en la demostración: con Firecrawl real no da resultados útiles.
-6. Cada búsqueda consume ≈7 créditos; repetir la misma consulta dentro de 10 minutos sale de la caché.
+4. Mostrar la **verificación automática**. Mientras los resultados ya se pueden usar, PAUSA revisa en su ficha las 3 primeras recomendaciones ("Revisando 3 fichas…"). Cada tarjeta dice por escrito el resultado:
+   - "Precio confirmado en la ficha";
+   - "Precio actualizado desde la ficha";
+   - "Pendiente de confirmación".
+
+   Lo agotado, inexistente o distinto se excluye. En "Comprar con ayuda", "Qué revisé en la ficha" detalla los 8 datos.
+
+   En las pruebas reales:
+   - un microondas de Falabella decía $39.990 en la lista y $79.990 en la ficha;
+   - tres fichas de Lider ya no existían.
+5. El asistente espera esa revisión antes de dar su recomendación final ("Antes de recomendarte, estoy revisando en la ficha…").
+6. **No usar vestuario** en la demostración: con Firecrawl real no da resultados útiles.
+7. Cada búsqueda consume ≈7 créditos, más hasta 3 de la verificación automática (0 si la ficha ya se leyó). Repetir la misma consulta dentro de 10 minutos sale de la caché.
 
 La integración real se probó el 2026-12-02 con 8 consultas (televisores, celulares, microondas, detergente, hervidor, lavadora) y una verificación de 18 fichas (ver [FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Aun así depende de la red, de los créditos y de las páginas de las tiendas ese día: probar la misma consulta 10–30 minutos antes de presentar y mantener el modo demostración como guion principal.

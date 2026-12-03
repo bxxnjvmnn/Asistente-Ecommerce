@@ -96,4 +96,27 @@ En modo demostración, los productos ficticios enlazan a VITRINA+, de modo que l
 
 - **Automatizadas (Playwright, Chrome):** el flujo completo de la demostración, desde la búsqueda hasta el pedido de práctica en VITRINA+, avanzando por la guía. Cuando la ventana flotante está disponible, la prueba la acepta; en el entorno automatizado se usa la guía dentro de PAUSA.
 - **Unitarias:** panel de la guía, avance, ayuda y bloqueo del micrófono en pasos sensibles.
-- **Pendiente:** probar Document Picture-in-Picture real en Chrome con ventana visible y con ampliación de pantalla del sistema; comportamiento con lectores de pantalla dentro de la ventana flotante.
+- **Prueba real en Chrome de escritorio con ventana visible** (`npm run check:pip`, con `npm run dev` en modo demostración; Chrome 158, macOS, 2026-12-02):
+
+  | Comprobación | Resultado |
+  | --- | --- |
+  | Apertura de la ventana flotante | Se abre, título "PAUSA Guía", 380 × 560 px, con los estilos de PAUSA |
+  | Persistencia al cambiar de pestaña | Sigue abierta con la tienda al frente |
+  | Navegación al comercio | "Abrir tienda" abre la ficha en una pestaña nueva y la guía registra que la tienda se abrió |
+  | Sincronización de estado | Avanzar en la ventana cambia el paso en PAUSA (0 → 1) |
+  | Instrucciones por etapa | Muestra "Agrega el producto al carrito" con la instrucción de VITRINA+ |
+  | Botones de confirmación | "Ya lo hice" queda bloqueado hasta marcar las casillas |
+  | Lectura por voz | `speechSynthesis` activo o en cola, con subtítulo visible en la ventana |
+  | Ayuda contextual | Se muestra dentro de la ventana |
+  | Cierre y recuperación | Al cerrar la ventana, la guía vuelve a PAUSA en el mismo paso con un aviso; al reabrirla conserva el paso |
+  | Navegador sin Document PiP | Ofrece "Activar guía en PAUSA" y "Abrir en ventana aparte" |
+
+- **Límites de esa prueba:**
+  - La manejó Playwright, no una persona.
+  - La tienda fue VITRINA+ (mismo origen). En comercios reales la tienda está en otro dominio: PAUSA **no puede ver ni controlar** su página, y la guía para comercios no verificados es general.
+  - Si se cierra la pestaña de PAUSA, la ventana flotante se cierra también (comportamiento de Chrome).
+- **Pendiente:**
+  - repetir la prueba con una persona;
+  - ampliación de pantalla del sistema;
+  - lectores de pantalla dentro de la ventana flotante;
+  - Edge.

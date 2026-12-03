@@ -66,6 +66,8 @@ Las imágenes además deben usar HTTPS.
 - No hay cuentas, cookies de seguimiento ni analítica.
 - **Nunca se envían cookies ni sesiones de la persona a Firecrawl**: Firecrawl solo recibe la consulta y URLs públicas.
 - El micrófono se apaga en los pasos de inicio de sesión y pago.
+- **Consentimiento de voz informado:** la primera vez que se presiona el micrófono, un diálogo explica que el navegador procesa el audio (y puede enviarlo a su fabricante), que PAUSA no guarda grabaciones y que siempre se puede escribir. Se puede revocar en Accesibilidad. Sin aceptar, no se activa el micrófono.
+- **Página de privacidad** (`/privacidad`, enlazada en el pie de página): qué datos se usan, dónde quedan, qué proveedores participan y cómo borrarlos.
 - PAUSA no pide ni recibe datos de pago, contraseñas, PIN, códigos SMS, RUT ni credenciales de comercios. Las herramientas del asistente no tienen ninguna acción de pago.
 
 ### Retención de datos de los proveedores (revisado el 2026-12-02)
@@ -78,6 +80,26 @@ Las imágenes además deben usar HTTPS.
 
 Fuentes: [Firecrawl, Zero Data Retention](https://www.firecrawl.dev/blog/zero-data-retention) · [ElevenLabs, retención en Agents](https://elevenlabs.io/docs/eleven-agents/customization/privacy/retention) · [ElevenLabs, Zero Retention Mode](https://elevenlabs.io/docs/eleven-api/resources/zero-retention-mode). Son documentos de los proveedores, leídos a través de un buscador; verificar las condiciones vigentes en sus paneles antes de publicar.
 - El reconocimiento de voz lo hace el navegador; algunos navegadores procesan el audio en servidores del fabricante. Esto se informa en [ACCESSIBILITY.md](ACCESSIBILITY.md).
+
+### Ley 21.719 (protección de datos personales, Chile) — revisión preliminar, no legal
+
+Esta es una revisión técnica del equipo, **no una revisión legal**. PAUSA **no afirma cumplir** la ley.
+
+- La Ley 21.719 reemplaza a la Ley 19.628 y crea la Agencia de Protección de Datos Personales. Contempla multas de hasta 20.000 UTM en las infracciones gravísimas ([BCN](https://www.bcn.cl/balance-legislativo/detalle/ficha_LEY_21719_2024-12-13)).
+- **Fecha de entrada en vigencia: las fuentes no coinciden.** La fecha original era el 1 de diciembre de 2026. Una fuente de noviembre de 2026 indica que una ley posterior la postergó al 15 de octubre de 2027 ([Cuatrecasas](https://www.cuatrecasas.com/es/latam/propiedad-intelectual/art/ley-posterga-proteccion-datos-personales)). **Verificar en bcn.cl / leychile.cl antes de cualquier uso con personas reales.**
+- Lo que PAUSA ya hace y que se relaciona con los principios de la ley:
+  - minimización (sin cuentas, sin datos de identificación, sin analítica);
+  - información al titular (página de privacidad y consentimiento de voz);
+  - alternativa sin voz;
+  - datos guardados solo en el navegador y borrables;
+  - proveedores identificados.
+- **Falta, antes de un piloto con personas reales:**
+  1. revisión por un abogado;
+  2. definir quién es el responsable del tratamiento y su contacto;
+  3. contratos o DPA con Firecrawl y, después, con ElevenLabs (transferencia internacional);
+  4. registro de actividades de tratamiento;
+  5. procedimiento para ejercer derechos;
+  6. consentimiento específico para las pruebas con usuarios ([MEDICION_IMPACTO.md](MEDICION_IMPACTO.md)).
 
 ## 5. PAUSA Protect
 
