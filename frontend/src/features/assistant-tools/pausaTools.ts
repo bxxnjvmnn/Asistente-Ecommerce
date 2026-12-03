@@ -18,7 +18,7 @@ import { useCompare } from '../../store/compare';
 import { PROFILES, usePreferences } from '../../store/preferences';
 import { useSearch } from '../../store/search';
 import { useUi } from '../../store/ui';
-import { currentRanked } from '../conversation/assistant';
+import { currentRanked, displayedRanked } from '../conversation/assistant';
 import { useVitrinaCart, vitrinaTotals } from '../vitrina/cart';
 
 /**
@@ -44,7 +44,8 @@ const fail = (code: string, message: string): ToolResult<never> => ({ ok: false,
 
 function visible(): AssistantProduct[] {
   const n = useSearch.getState().visibleCount || 3;
-  return currentRanked().slice(0, n).map((r, i) => toAssistantProduct(r, i + 1));
+  // Mismo orden que ve la persona (las recomendaciones presentadas no cambian sin aviso).
+  return displayedRanked().slice(0, n).map((r, i) => toAssistantProduct(r, i + 1));
 }
 
 function findProduct(id: string) {
@@ -108,7 +109,7 @@ export function createPausaTools(navigate: (to: string) => void): Handlers {
       const p = findProduct(productId);
       if (!p) return fail('not_found', 'Ese producto no está en los resultados actuales.');
       const r = currentRanked().find((x) => x.product.id === productId)!;
-      return ok({ product: toAssistantProduct(r, currentRanked().indexOf(r) + 1), features: p.features.slice(0, 10), accessibilityFeatures: p.accessibilityFeatures, plain: describeProductPlain(p), priceCheck: useSearch.getState().priceChecks[productId] ?? null });
+      return ok({ product: toAssistantProduct(r, displayedRanked().findIndex((x) => x.product.id === productId) + 1), features: p.features.slice(0, 10), accessibilityFeatures: p.accessibilityFeatures, plain: describeProductPlain(p), priceCheck: useSearch.getState().priceChecks[productId] ?? null });
     },
     async getSameProductOffers({ productId }: { productId: string }) {
       const products = useSearch.getState().products;

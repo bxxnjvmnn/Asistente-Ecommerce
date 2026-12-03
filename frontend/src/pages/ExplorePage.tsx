@@ -7,6 +7,7 @@ import { useRanked } from '../features/recommendations/useRanked';
 import { MicButton } from '../features/voice/VoiceControls';
 import { StoreProgressList } from '../features/search/StoreProgressList';
 import { SourceSwitch } from '../features/search/SourceSwitch';
+import { ExtendSearchButton, ScopeSwitch } from '../features/search/ExtendSearch';
 import { AutoVerifyStatus } from '../features/verification/AutoVerifyStatus';
 import { usePreferences } from '../store/preferences';
 import { useSearch } from '../store/search';
@@ -109,8 +110,12 @@ export function ExplorePage() {
           <Search aria-hidden className="h-5 w-5" /> Buscar
         </button>
       </form>
-      <SourceSwitch />
-      {status === 'done' && <AutoVerifyStatus />}
+      <div className="flex flex-wrap items-center gap-3">
+        <SourceSwitch />
+        <ScopeSwitch />
+      </div>
+      {status !== 'idle' && <AutoVerifyStatus />}
+      <ExtendSearchButton />
 
       {status === 'idle' && (
         <section aria-labelledby="catalogo-titulo">

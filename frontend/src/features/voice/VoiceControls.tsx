@@ -56,7 +56,7 @@ export function MicButton({ onResult, size = 'lg', label = 'Hablar' }: MicButton
 
   if (!supported) {
     return (
-      <button type="button" className={`btn-secondary ${dims} shrink-0 rounded-full !p-0`} disabled aria-label="Búsqueda por voz no disponible en este navegador" title={reason ?? undefined}>
+      <button type="button" className={`btn-secondary ${dims} shrink-0 rounded-full !p-0`} disabled aria-label="Buscar hablando no está disponible en este navegador" title={reason ?? undefined}>
         <MicOff aria-hidden className="h-7 w-7" />
       </button>
     );

@@ -21,7 +21,7 @@ export function VoiceHelpButton() {
       type="button"
       aria-pressed={on}
       onClick={toggle}
-      title={on ? 'Desactivar la lectura en voz alta' : 'Escuchar en voz alta lo que muestra la página'}
+      title={on ? 'Desactivar la lectura en voz alta' : 'Escuchar en voz alta lo que muestra la página (no usa el micrófono)'}
       className={`tap inline-flex items-center gap-2 rounded-xl px-3 py-2 font-semibold ring-2 transition-colors ${on ? 'bg-petrol text-white ring-petrol' : 'bg-white text-petrol ring-petrol/30 hover:bg-petrol/5'}`}
     >
       {on ? <Volume2 aria-hidden className="h-5 w-5" /> : <VolumeX aria-hidden className="h-5 w-5" />}

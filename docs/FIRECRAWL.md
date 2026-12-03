@@ -35,7 +35,10 @@ DEMO_MODE=false
 | `RETAIL_SEARCH` | `true` | Busca directamente en el buscador de cada gran cadena (§2.3). `false` vuelve a la búsqueda web general |
 | `RETAIL_SEARCH_LIMIT` | 8 (1–8) | Cadenas consultadas como máximo por búsqueda |
 | `RETAIL_CONCURRENCY` | 4 (1–8) | Cadenas consultadas a la vez |
-| `RETAIL_TIMEOUT_MS` | 60000 | Tiempo máximo por cadena. Lider tarda 42–65 s; con 35000 la búsqueda termina antes, pero Lider casi siempre queda fuera |
+| `RETAIL_TIMEOUT_MS` | 35000 | Tiempo máximo por cadena en la **búsqueda rápida** (por defecto, §2.4) |
+| `RETAIL_EXTENDED_TIMEOUT_MS` | 65000 | Tiempo máximo por cadena en la **búsqueda ampliada** (incluye a las lentas, como Lider) |
+| `SEARCH_DEADLINE_MS` | 40000 | Límite global de una búsqueda rápida, con colas y concurrencia incluidas |
+| `SEARCH_EXTENDED_DEADLINE_MS` | 80000 | Límite global de una búsqueda ampliada |
 | `AUTO_VERIFY_TOP` | 3 (0–5) | Cuántas recomendaciones se confirman automáticamente en su ficha. 0 la desactiva |
 
 ## 2. Flujo de una búsqueda
@@ -99,9 +102,10 @@ La verificación manual mostró que **el precio de una lista puede estar desactu
 
 Con Firecrawl configurado, apenas hay resultados el navegador confirma en su ficha las **3 primeras recomendaciones** (`AUTO_VERIFY_TOP`):
 
-- 2 a la vez, como máximo 5 fichas por búsqueda; una búsqueda nueva cancela la verificación anterior.
+- **Empieza mientras la búsqueda sigue** (2026-12-03, `shared/src/verify/plan.ts`): apenas hay 3 alternativas recomendables de al menos 2 tiendas terminadas, se revisan sus fichas, 3 a la vez. Si después aparece una alternativa mejor, se revisa también (máximo 5 fichas por búsqueda, más 1 si hay un precio anormalmente bajo que revisar). Nunca se pide dos veces la misma ficha.
+- Una búsqueda nueva cancela la verificación anterior. Ampliar la búsqueda **no** la cancela: conserva lo ya revisado.
 - No bloquea: los resultados se ven y se pueden usar mientras tanto.
-- El asistente sí espera antes de dar su recomendación final ("Antes de recomendarte, estoy revisando en la ficha…").
+- El asistente recomienda cuando las mejores alternativas tienen su ficha revisada, aunque otras tiendas sigan respondiendo; en ese caso dice cuáles faltan y que la recomendación es preliminar (ver §2.4).
 
 `shared/src/verify/assess.ts` compara la ficha con lo que PAUSA leyó en la lista. Revisa ocho datos: nombre, modelo, variante, precio normal, precio con condición, disponibilidad, vendedor y enlace.
 
@@ -135,7 +139,39 @@ Con `RETAIL_SEARCH=true` (por defecto), PAUSA **no le pregunta a un buscador web
 - Una página de resultados se lee con el mismo `listingParser` (hasta 6 productos por cadena, cada uno con su enlace a la ficha). Sin el formato `product` (no aplica a listas) y con su propio tiempo máximo (`RETAIL_TIMEOUT_MS`).
 - **No verificadas o descartadas:** Jumbo, Santa Isabel, Unimarc, Tottus y PC Factory (su buscador no entregó resultados legibles en la prueba); La Polar redirige a abc.
 - **Relevancia:** las tiendas titulan "Smart TV 55''", nunca "televisor". `sameTerm` (`shared/src/text.ts`) reconoce sinónimos, y tanto el filtro de listas como el ranking los usan. Se descartan accesorios y servicios cuando la palabra va antes del producto ("Rack TV", "Llave al muro lavadora", "Instalación de lavadoras") y otros productos que mencionan el buscado ("Proyector … con Google TV", "TV Stick Roku Streaming"). Casos reales en `backend/tests/retail.test.ts`.
-- **Precio muy por debajo del resto:** si un producto cuesta menos del 25 % de la mediana de la búsqueda (con 5 precios o más), baja en el orden y la tarjeta avisa: "Revisa en la tienda que sea el producto completo y no un accesorio, un repuesto o un servicio". No se oculta.
+- **Precio muy por debajo del resto:** si un producto cuesta menos del 25 % de la mediana de la búsqueda (con 5 precios o más), **no se excluye**: baja en el orden, la tarjeta lo avisa y PAUSA revisa su ficha antes de recomendarlo (una verificación adicional). Si la ficha confirma el precio, recupera casi todo su puntaje.
+- Tipos de producto: ver §2.4.
+
+### 2.4 Búsqueda rápida y ampliada, resultados progresivos y precisión (2026-12-03)
+
+**Dos modos** (selector "Rápida / Ampliada" junto al buscador, visible con búsqueda real):
+
+| | Búsqueda rápida (por defecto) | Búsqueda ampliada |
+| --- | --- | --- |
+| Tiendas | Las que suelen responder en menos del 85 % de `RETAIL_TIMEOUT_MS` (≈ 30 s) y no fallaron dos veces seguidas en los últimos 10 min. Siempre al menos 2 | Todas las de la categoría, incluidas las lentas (Lider) |
+| Tiempo por tienda | `RETAIL_TIMEOUT_MS` = 35 s | `RETAIL_EXTENDED_TIMEOUT_MS` = 65 s |
+| Límite global | `SEARCH_DEADLINE_MS` = 40 s | `SEARCH_EXTENDED_DEADLINE_MS` = 80 s |
+
+- **Límite global real:** un solo reloj para toda la búsqueda, colas y concurrencia incluidas. Cada página recibe como tiempo máximo lo que quede del límite. Al cumplirse, se entrega lo que haya: las tiendas que no respondieron o no alcanzaron a empezar quedan marcadas ("No respondió dentro de los 40 s de la búsqueda rápida: puedes ampliar la búsqueda").
+- **Ninguna tienda se elimina.** Las que se dejaron fuera aparecen en la lista de tiendas con su motivo ("Suele tardar unos 63 s: se consulta en la búsqueda ampliada"), y al terminar aparece el botón **"Buscar también en Lider…"**.
+- **Ampliar no repite consultas:** las páginas de resultados leídas en los últimos 10 min se reutilizan ("leída hace un momento, sin costo"); solo se consultan las tiendas que faltaban. Se conservan los productos, las fichas revisadas y la selección.
+- **Registro de rendimiento por tienda** (`backend/src/services/search/storeStats.ts`, en memoria, se borra a la hora): tiempo de respuesta (promedio móvil), productos válidos, errores, tiempos agotados y cuántas fichas individuales se pudieron leer. Ordena las tiendas (las rápidas primero) y decide cuáles entran en la búsqueda rápida. Un solo error **no** excluye una tienda: hacen falta 2 fallas seguidas, y aun así solo sale de la rápida por 10 min. Una tienda lenta que responde rápido en una búsqueda ampliada vuelve a la rápida. Diagnóstico: `GET /api/stores/performance` (sin datos de personas).
+
+**Resultados progresivos sin cambios inesperados:**
+
+- Los productos se muestran a medida que llegan; el título dice "(preliminares)" y el texto indica qué tiendas faltan. Las tarjetas dicen qué precio ya se confirmó en la ficha: nada se presenta como verificado si no lo está.
+- La primera recomendación del asistente se da cuando las mejores alternativas tienen su ficha revisada, o 20 s después de terminar la búsqueda, o al cumplirse el límite global + 5 s (con lo que haya, diciendo qué no se confirmó).
+- **La lista presentada queda fija.** Si después aparece algo mejor, la lista no se reordena ni cambia el producto elegido: un aviso dice "Apareció una alternativa…" y el botón **"Ver alternativas actualizadas"** la muestra cuando la persona quiera. Solo sale de la lista un producto que la ficha confirmó agotado o distinto. Las herramientas del agente (`pausaTools.ts`) usan esa misma lista, así "la opción 2" sigue siendo la misma.
+
+**Precisión: primero pertinencia, después precio** (`shared/src/productKind.ts`). Cada resultado se clasifica como producto principal, accesorio, repuesto, servicio de instalación, producto complementario o reacondicionado. Se excluye de las recomendaciones solo si **no** es lo que la persona pidió:
+
+- "lavadora" → se excluyen "Llave al Muro Lavadora" (repuesto), "Limpia lavadoras" (complementario) e "Instalación de Lavadoras" (servicio).
+- "repuesto lavadora" o "filtro para lavadora" → esos mismos productos **sí** se recomiendan.
+- "soporte para televisor" → los soportes no se descartan.
+- "televisor" → se excluyen "Rack TV", "Panel TV", "Envisual Retroiluminación TV", "TV Stick Roku", "Proyector … con Google TV".
+- Reacondicionados: se identifican, pero el nombre no basta para excluirlos; si la lista decía nuevo y la ficha dice reacondicionado, la verificación lo marca como "otro producto" (§2.2).
+
+La tarjeta excluida dice por qué ("Parece un repuesto (por "llave" en el nombre), no el producto que buscas"). Es una lista de palabras en español chileno, no un modelo de lenguaje: un nombre poco común puede clasificarse mal (§6.7).
 
 ### Normalización: qué se acepta y qué no
 
@@ -159,10 +195,12 @@ Controles:
 
 - No se busca mientras la persona escribe: solo al enviar.
 - Una búsqueda nueva cancela la anterior (`AbortController` en el navegador; el backend detecta la conexión cerrada y deja de extraer páginas). También cancela las verificaciones automáticas pendientes.
-- Las páginas se extraen **por orden de velocidad**: cada tienda guarda un promedio móvil de su tiempo de respuesta y las lentas (Hites, Entel: 30–35 s medidos) van al final, para que los primeros productos lleguen antes.
+- Las páginas se extraen **por orden de velocidad** (registro de rendimiento, §2.4): las lentas van al final, para que los primeros productos lleguen antes. La búsqueda rápida no gasta créditos en las tiendas que no alcanzarían a responder.
+- Ampliar una búsqueda reutiliza las páginas ya leídas (10 min) y solo paga las tiendas que faltaban.
 - Las búsquedas incompletas (alguna tienda falló) no se guardan en caché, para no repetir un resultado parcial.
 - Filtrar y reordenar en Exploración ocurre en el navegador, sin volver a consultar Firecrawl.
 - Límite por IP: 12 búsquedas reales por minuto (configurable).
+- Firecrawl también limita las solicitudes por minuto según el plan: con el plan actual, alrededor de una búsqueda con verificación por minuto (§6.7).
 
 ## 4. Errores
 
@@ -316,6 +354,36 @@ Hallazgos y correcciones:
 - **"Smart TV" no contaba como televisor en el ranking.** Quedaba con necesidad 0 frente a los títulos que dicen "Televisor". Corregido con sinónimos en el ranking.
 - Resultado con los datos reales de esta ronda, ordenados de nuevo con las correcciones (sin volver a consultar): televisor → Televisor portátil 14" (Easy, $99.990), Smart TV 32" Caixun (abc, $119.990) y Smart TV 32" Roku (Sodimac, $129.990); lavadora → Mademsa 6 kg (Hites, $99.990), Mademsa 9 kg (Easy, $114.990) y Hisense 10 kg (Ripley, $149.990); celular → Motorola G06 (Ripley, $119.990), G17 (Paris, $149.990) y Galaxy A17 (Hites, $179.990). El televisor de 7" ($58.990) sigue en la lista, con el aviso de precio.
 - "zapatillas de hombre" falló una vez con "No pudimos leer las páginas de las tiendas" (las 4 cadenas a la vez, justo después de otra búsqueda de 8 cadenas). Al repetirla funcionó (24 productos, 0 errores). No se pudo reproducir; queda como observación.
+
+### 6.7 Búsqueda rápida y resultados progresivos (2026-12-03)
+
+`npm run flow:firecrawl`, con Firecrawl real y la misma lógica que la interfaz (verificación anticipada con `shared/src/verify/plan.ts`, misma regla para la primera recomendación). Una ejecución por consulta, con el equipo despierto (`caffeinate`). Valores por defecto: `RETAIL_TIMEOUT_MS=35000`, `SEARCH_DEADLINE_MS=40000`.
+
+**Antes y después** (antes = §6.6: tiempo por tienda de 60 s, todas las tiendas, verificación al terminar la búsqueda):
+
+| Consulta | | Primer producto | Búsqueda completa | Primera recomendación | Fichas revisadas | Tiendas | Pertinentes | Llamadas a Firecrawl (créditos) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lavadora | antes | 8,9 s | 94,4 s | ≈ 129 s | al final, +35,0 s | 7/8 | — | ≈ 11 |
+| | **después (rápida)** | **7,3 s** | **27,9 s** | **45,1 s** | 52,2 s | 5/6 (+2 para la ampliada) | 30 de 30 | 11 (9 informados) |
+| televisor hasta 350 mil | antes | 9,3 s | 81,2 s | ≈ 120 s | al final, +38,3 s | 8/8 | — | ≈ 13 |
+| | **después (rápida)** | **11,0 s** | **32,3 s** | **45,1 s** | 57,1 s | 6/6 (+2) | 29 de 36 | 10 (9 informados) |
+| celular | antes | 10,1 s | 89,8 s | ≈ 127 s | al final, +37,3 s | 5/7 | — | ≈ 11 |
+| | **después (rápida)** | **10,1 s** | **24,3 s** | **44,5 s** | 65,9 s | 4/5 (+2) | 24 de 24 | 9 (8 informados) |
+| televisor, **ampliada** después de la rápida | después | 0,0 s (caché) | 73,2 s | 85,2 s | 86,7 s | 8/8 (2 sin costo) | 36 de 48 | 7 |
+
+- "Antes, primera recomendación" = búsqueda completa + verificación (el asistente esperaba ambas). "Después" = cuando el asistente recomienda. En las tres consultas fue el **límite de 45 s** (40 s + 5 s): las fichas se piden siempre frescas y Firecrawl tardó 20–35 s en cada una. A los 45 s se recomienda con lo que haya y lo no confirmado queda marcado como pendiente. Al final, las 3 primeras quedaron confirmadas en televisor, 2 de 3 en celular y 0 de 3 en lavadora (Easy y Ripley no publican datos legibles en la ficha: "Pendiente de confirmación").
+- **Créditos:** similares por búsqueda (9–11 en la rápida, verificación incluida). Ampliar costó 7 en vez de 8 + verificación, porque las listas ya leídas no se pagan de nuevo.
+- **Tiendas lentas:** Hites (≈ 40 s esperado) y Lider (≈ 42–65 s) quedaron para la búsqueda ampliada, con su motivo. En la ampliada Lider respondió en 64,5 s y entró.
+- **Accesorios entre las 3 primeras: ninguno** (antes, en lavadora: "Llave al Muro", "Limpia lavadoras", "Instalación"). Las 3 primeras de la rápida: lavadora → Mademsa 9 kg (Easy, $114.990), Hisense 10 kg (Ripley, $149.990), BZG 9,5 kg (Easy, $159.990); celular → Moto G17 (Paris, $149.990), Moto G Max (abc, $249.990), Edge 70 (Falabella, $449.990); televisor → televisor 7" (Easy, $79.990), portátil 14" (Easy, $99.990), Smart TV 32" Roku (Sodimac, $129.990).
+- **Cancelación:** probada con respuestas simuladas (`retail.test.ts`, "Cancelación"); no se midió con Firecrawl real.
+
+**Hallazgos de esta ronda:**
+
+- **Límite de solicitudes de Firecrawl por minuto.** Tres búsquedas seguidas lo agotaron ("Consumed (req/min): 17, Remaining: 0"): "celular" falló entera y "televisor" perdió 5 tiendas. Una búsqueda rápida con verificación hace 9–11 solicitudes, así que el plan actual permite **alrededor de una búsqueda por minuto**. Corregido: un 429 ya no cuenta como falla de la tienda en su registro de rendimiento, y si todas las tiendas responden 429 la persona ve "El servicio de búsqueda está recibiendo demasiadas solicitudes" en vez de "No pudimos leer las páginas".
+- **Corte por el límite total:** tampoco cuenta como falla de la tienda (pudo empezar tarde por la cola), y cada medición se acota al tiempo máximo por tienda. En una búsqueda medida con el equipo suspendido, los tiempos inflados y los cortes sacaron a 6 tiendas de la búsqueda rápida siguiente; con la corrección eso ya no ocurre (`retail.test.ts`).
+- **Mediciones descartadas:** con la tapa del computador cerrada, macOS lo suspende aunque haya un proceso trabajando; esas búsquedas midieron 64–213 s y se repitieron. Para medir: `caffeinate -dims npm run flow:firecrawl …` con la tapa abierta.
+- **Lo que no mejora:** el primer producto sigue en 7–11 s (lo que tarda la tienda más rápida), y una recomendación con las 3 fichas confirmadas sigue tomando unos 50–65 s.
+- La ampliada usó sus 5 revisiones de ficha antes de que terminaran las tiendas lentas; 2 de sus 3 primeras finales quedaron "sin revisar" (se muestran así, no como confirmadas).
 
 ## 7. Uso responsable
 

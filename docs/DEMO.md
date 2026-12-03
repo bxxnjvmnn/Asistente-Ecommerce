@@ -135,11 +135,13 @@ Usa **los mismos pasos 1, 2, 6 y 7 del Guion B** (problema, adaptación, Comprar
 
 1. Comprobar que el selector diga **"Tiendas reales"** y que **no** aparezca la franja de demostración.
 2. Escribir o decir **"Necesito un televisor hasta 350 mil"**. PAUSA abre el buscador de **Falabella, Paris, Ripley, Sodimac, Easy, Lider, Hites y abc**, como lo haría una persona en cada sitio.
-   - Probado el 2026-12-03: 8 de 8 cadenas, 48 productos, el primero a los 9 s. **La búsqueda completa tarda 80–95 s** porque Lider responde en 60 s o más. Ensayar la misma consulta menos de 10 minutos antes: Firecrawl reutiliza esas copias y la búsqueda sale más rápida.
-   - Alternativas: "lavadora" (7 cadenas) y "zapatillas de hombre" (Falabella, Paris, Ripley y Hites, 13 s).
-   - Para que termine antes: `RETAIL_TIMEOUT_MS=35000` en `backend/.env`; Lider casi siempre quedará fuera.
+   - Por defecto es una **búsqueda rápida**: consulta las cadenas que suelen responder en menos de 30 s y termina en 40 s como máximo. Lider (60 s o más) queda para la búsqueda ampliada. Tiempos medidos en [FIRECRAWL.md §6.7](FIRECRAWL.md#67-búsqueda-rápida-y-resultados-progresivos-2026-12-03).
+   - Alternativas: "lavadora" y "zapatillas de hombre" (Falabella, Paris, Ripley y Hites).
+   - Ensayar la misma consulta menos de 10 minutos antes: Firecrawl reutiliza esas copias y la búsqueda sale más rápida.
 3. Mientras busca, mostrar el estado real por tienda ("Sodimac: 6 productos · Hites: revisando…") y los segundos de cada una. Los primeros productos llegan antes de que terminen todas.
-4. Mostrar la **verificación automática**: "Revisando la ficha de las mejores opciones en cada tienda…". Se puede usar la página mientras tanto.
+4. Mostrar la **verificación anticipada**: las mejores opciones se revisan en su ficha mientras otras tiendas siguen respondiendo. El título dice "(preliminares)" y PAUSA dice qué tiendas faltan; no presenta como confirmado un precio que no lo está.
+5. Elegir una opción y esperar a que terminen las tiendas: **la lista y la elección no cambian**. Si apareció algo mejor, PAUSA lo avisa y ofrece "Ver alternativas actualizadas".
+6. Al final aparece **"Buscar también en Lider"**: consulta solo las tiendas que faltaban; las ya leídas no se vuelven a pagar ("sin costo").
 
 **Ayuda por voz (30 s, opcional):** presionar **"Ayuda por voz"** arriba a la derecha. PAUSA confirma en voz alta, lee el título de cada página que se abre, las respuestas y los resultados, y el nombre de cada botón al que se llega con la tecla Tab. Volver a presionarlo para desactivarla.
 

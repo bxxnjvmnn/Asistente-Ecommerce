@@ -10,6 +10,7 @@ import { FirecrawlClient } from './services/firecrawl/client';
 import { FirecrawlProvider } from './services/firecrawl/firecrawlProvider';
 import { SearchService } from './services/search/searchService';
 import { PriceCheckService } from './services/verify/priceCheckService';
+import { StoreStats } from './services/search/storeStats';
 
 export interface AppOverrides {
   fetchImpl?: typeof fetch;
@@ -25,7 +26,9 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
   });
   const demo = new DemoProvider(config.frontendUrl);
   // Con DEMO_MODE=true no se consume Firecrawl: tampoco hay confirmación de precios.
-  const priceCheck = client.configured && !config.demoMode ? new PriceCheckService(client, config.cacheTtlSeconds) : null;
+  // Rendimiento de cada comercio (búsquedas y fichas), en memoria y temporal.
+  const stats = new StoreStats();
+  const priceCheck = client.configured && !config.demoMode ? new PriceCheckService(client, config.cacheTtlSeconds, stats) : null;
   const firecrawl = client.configured
     ? new FirecrawlProvider(client, {
         searchLimit: config.searchLimit,
@@ -33,7 +36,11 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
         scrapeConcurrency: config.scrapeConcurrency,
         useProductFormat: config.useProductFormat,
         maxAgeMs: config.firecrawlMaxAgeMs,
-        retail: config.retailSearch ? { limit: config.retailSearchLimit, concurrency: config.retailConcurrency, timeoutMs: config.retailTimeoutMs } : undefined,
+        retail: config.retailSearch
+          ? { limit: config.retailSearchLimit, concurrency: config.retailConcurrency, timeoutMs: config.retailTimeoutMs, extendedTimeoutMs: config.retailExtendedTimeoutMs }
+          : undefined,
+        deadlines: { quick: config.searchDeadlineMs, extended: config.searchExtendedDeadlineMs },
+        stats,
         onStructured: (url, data) => priceCheck?.remember(url, data),
       })
     : null;
@@ -62,7 +69,7 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
       message: { error: { code: 'rate_limited', message: 'Hay demasiadas solicitudes seguidas. Espera un minuto e intenta de nuevo.' } },
     }),
   );
-  app.use('/api', createRouter({ config, search, priceCheck, guides: new GuideRegistry(), demo, firecrawlConfigured: client.configured }));
+  app.use('/api', createRouter({ config, search, priceCheck, guides: new GuideRegistry(), demo, firecrawlConfigured: client.configured, stats }));
   app.use(notFound);
   app.use(errorHandler);
   return app;

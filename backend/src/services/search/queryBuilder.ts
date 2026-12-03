@@ -19,5 +19,5 @@ export function buildSearchQuery(req: SearchRequest): { term: string; query: str
 /** Clave de caché: depende solo de lo que cambia la consulta a Firecrawl. */
 export function cacheKeyFor(req: SearchRequest, mode: 'firecrawl' | 'demo'): string {
   const { query } = buildSearchQuery(req);
-  return `${mode}:${normalizeText(query)}`;
+  return `${mode}:${req.scope ?? 'quick'}:${normalizeText(query)}`;
 }

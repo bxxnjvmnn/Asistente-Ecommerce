@@ -1,4 +1,4 @@
-import { normalizeText, registrableDomain, sameTerm, tokenize, type PriceCondition } from '@pausa/shared';
+import { classifyListing, normalizeText, registrableDomain, sameTerm, tokenize, type PriceCondition } from '@pausa/shared';
 import { toPlainText } from '../../security/sanitize';
 import { safeUrlOrNull } from '../../security/urlSafety';
 import { parseClp } from './normalizeProduct';
@@ -298,18 +298,6 @@ export function countProductLinks(md: string, pageUrl: string): number {
 }
 
 
-/**
- * Accesorios que las tiendas devuelven al buscar el producto principal. Caso real (2026-12-03, "televisor"):
- * Easy devolvió "Rack TV Benitto…" y "STREAMING TV ROKU…", que coincidían por "TV" y quedaron recomendados.
- * "lavadora" en Sodimac: "Llave al Muro Lavadora", "Limpia lavadoras", "Instalación de Lavadoras".
- * Si la persona no pidió el accesorio, el ítem no se considera relevante.
- */
-const ACCESSORY_WORDS = new Set(
-  ['rack', 'soporte', 'mueble', 'repisa', 'base', 'control', 'cable', 'funda', 'carcasa', 'protector', 'mica', 'lamina', 'streaming', 'antena', 'cargador', 'adaptador', 'repuesto', 'filtro', 'cubierta', 'organizador', 'estante', 'kit', 'limpiador', 'bolso', 'estuche', 'correa', 'decodificador', 'chromecast', 'panel', 'proyector', 'llave', 'limpia', 'instalacion', 'servicio', 'manguera', 'extension', 'tapa', 'cubre', 'pedestal', 'bandeja', 'arriendo'].map((w) => tokenize(w)[0]),
-);
-/** Productos distintos que mencionan el buscado en cualquier posición ("Envisual TV Retroiluminación T2"). */
-const OTHER_PRODUCT_WORDS = new Set(['retroiluminacion', 'proyector', 'stick', 'streaming'].map((w) => tokenize(w)[0]));
-
 /** Relevancia de un ítem del listado para lo que la persona busca (0–1). Acepta sinónimos comunes. */
 export function listingRelevance(title: string, term: string): number {
   const termTokens = tokenize(term);
@@ -317,13 +305,8 @@ export function listingRelevance(title: string, term: string): number {
   const words = tokenize(title);
   const matches = sameTerm;
   const has = (x: string) => words.some((w) => matches(x, w));
-  // Accesorio = la palabra de accesorio va ANTES del producto buscado ("Rack TV", "Funda … celular").
-  // Después no cuenta: "Smart TV 55'' + Control" sigue siendo un televisor.
-  const askedAccessory = termTokens.some((x) => ACCESSORY_WORDS.has(x));
-  if (!askedAccessory) {
-    const firstProduct = words.findIndex((w) => termTokens.some((x) => matches(x, w)));
-    if (firstProduct > 0 && words.slice(0, firstProduct).some((w) => ACCESSORY_WORDS.has(w))) return 0;
-    if (!termTokens.some((x) => OTHER_PRODUCT_WORDS.has(x)) && words.some((w) => OTHER_PRODUCT_WORDS.has(w))) return 0;
-  }
+  // Accesorios, repuestos, instalación y productos complementarios: solo si la persona los pidió
+  // (shared/src/productKind.ts). Los reacondicionados se muestran con aviso.
+  if (!classifyListing(title, term).intended) return 0;
   return termTokens.filter(has).length / termTokens.length;
 }

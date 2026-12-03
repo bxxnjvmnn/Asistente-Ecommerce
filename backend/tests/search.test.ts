@@ -92,7 +92,7 @@ describe('Búsqueda con Firecrawl (respuestas controladas)', () => {
     const slowFetch = ((input: string | URL | Request, init?: RequestInit) =>
       new Promise((_res, rej) => {
         init?.signal?.addEventListener('abort', () => rej(Object.assign(new Error('timeout'), { name: 'TimeoutError' })));
-        void m.fn(input, init);
+        m.fn(input, init).catch(() => {}); // el mock también rechaza al cancelar
       })) as typeof fetch;
     const app = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false, firecrawlTimeoutMs: 1000 }), { fetchImpl: slowFetch });
     const res = await request(app).post('/api/products/search').send({ query: 'lavadora' });

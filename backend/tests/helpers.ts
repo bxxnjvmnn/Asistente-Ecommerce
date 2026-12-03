@@ -25,8 +25,13 @@ export function mockFetch(handler: Handler) {
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     const auth = new Headers(init?.headers).get('authorization');
     calls.push({ path: url.pathname, body, auth });
-    if (init?.signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
-    const r = await handler(url.pathname, body);
+    const signal = init?.signal;
+    if (signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    // Como fetch real: si se cancela mientras espera la respuesta, rechaza.
+    const r = await Promise.race([
+      handler(url.pathname, body),
+      new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true })),
+    ]);
     return new Response(JSON.stringify(r.json), { status: r.status, headers: { 'content-type': 'application/json' } });
   }) as typeof fetch;
   return { fn, calls };

@@ -20,7 +20,13 @@ export const SearchRequestSchema = z.object({
   requiredFeatures: z.array(z.string().max(60)).max(10).optional(),
   /** Fuerza el catálogo demostrativo (el usuario lo aceptó o el equipo lo activó). */
   demo: z.boolean().optional(),
+  /**
+   * quick (por defecto): tiendas que suelen responder rápido y límite de tiempo corto.
+   * extended: también las tiendas lentas (Lider, Hites…), con más tiempo.
+   */
+  scope: z.enum(['quick', 'extended']).optional(),
 });
+export type SearchScope = 'quick' | 'extended';
 export type SearchRequest = z.infer<typeof SearchRequestSchema>;
 
 export const SearchWarningSchema = z.object({
@@ -36,6 +42,8 @@ export const SearchSourceSchema = z.object({
   reason: z.string().nullable(),
   /** Tiempo real que tardó esta página (ms); null si no se pidió. */
   durationMs: z.number().nullable().default(null),
+  /** Tienda dejada para la búsqueda ampliada (no se consultó en la rápida). */
+  deferred: z.boolean().optional(),
 });
 export type SearchSource = z.infer<typeof SearchSourceSchema>;
 
@@ -54,9 +62,10 @@ export const SearchResponseSchema = z.object({
   cached: z.boolean(),
   /** Tiempos reales de la búsqueda (ms). null en caché o demostración. */
   timings: z
-    .object({ searchMs: z.number().nullable(), firstProductMs: z.number().nullable(), totalMs: z.number() })
+    .object({ searchMs: z.number().nullable(), firstProductMs: z.number().nullable(), totalMs: z.number(), deadlineHit: z.boolean().optional() })
     .nullable()
     .default(null),
+  scope: z.enum(['quick', 'extended']).optional(),
 });
 export type SearchResponse = z.infer<typeof SearchResponseSchema>;
 
@@ -82,6 +91,9 @@ export const HealthResponseSchema = z.object({
     cacheTtlSeconds: z.number(),
     /** Fichas que se revisan automáticamente después de cada búsqueda real (0 = desactivado). */
     autoVerifyTop: z.number().default(0),
+    /** Límite total de la búsqueda rápida y de la ampliada (ms). */
+    quickDeadlineMs: z.number().optional(),
+    extendedDeadlineMs: z.number().optional(),
   }),
   time: z.string(),
 });

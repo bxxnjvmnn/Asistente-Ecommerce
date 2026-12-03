@@ -32,7 +32,10 @@ const EnvSchema = z.object({
   RETAIL_SEARCH: bool,
   RETAIL_SEARCH_LIMIT: int(8, 1, 8),
   RETAIL_CONCURRENCY: int(4, 1, 8),
-  RETAIL_TIMEOUT_MS: int(60_000, 5_000, 120_000),
+  RETAIL_TIMEOUT_MS: int(35_000, 5_000, 120_000),
+  RETAIL_EXTENDED_TIMEOUT_MS: int(65_000, 5_000, 120_000),
+  SEARCH_DEADLINE_MS: int(40_000, 5_000, 180_000),
+  SEARCH_EXTENDED_DEADLINE_MS: int(80_000, 5_000, 180_000),
 });
 
 export interface AppConfig {
@@ -58,8 +61,13 @@ export interface AppConfig {
   retailSearch: boolean;
   retailSearchLimit: number;
   retailConcurrency: number;
-  /** Tiempo por tienda: Lider y Hites tardaron 40–42 s en la verificación. */
+  /** Tiempo por tienda en la búsqueda rápida (Lider y Hites suelen tardar más y quedan para la ampliada). */
   retailTimeoutMs: number;
+  /** Tiempo por tienda en la búsqueda ampliada. */
+  retailExtendedTimeoutMs: number;
+  /** Límite total de una búsqueda (rápida / ampliada): lo que no termina a tiempo se informa como pendiente. */
+  searchDeadlineMs: number;
+  searchExtendedDeadlineMs: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -85,5 +93,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     retailSearchLimit: e.RETAIL_SEARCH_LIMIT,
     retailConcurrency: e.RETAIL_CONCURRENCY,
     retailTimeoutMs: e.RETAIL_TIMEOUT_MS,
+    retailExtendedTimeoutMs: e.RETAIL_EXTENDED_TIMEOUT_MS,
+    searchDeadlineMs: e.SEARCH_DEADLINE_MS,
+    searchExtendedDeadlineMs: e.SEARCH_EXTENDED_DEADLINE_MS,
   };
 }

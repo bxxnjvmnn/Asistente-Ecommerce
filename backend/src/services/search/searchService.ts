@@ -51,6 +51,7 @@ export class SearchService {
       incomplete: result.incomplete,
       cached: false,
       timings: result.timings ?? null,
+      ...(mode === 'firecrawl' ? { scope: req.scope ?? 'quick' } : {}),
     };
     // No se guardan en caché búsquedas incompletas: la próxima podría completarse.
     if (!result.incomplete) this.cache.set(key, response);

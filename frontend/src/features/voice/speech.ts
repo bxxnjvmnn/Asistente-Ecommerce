@@ -188,15 +188,26 @@ export function pickSpanishVoice(voices: SpeechSynthesisVoice[], preferredURI: s
   );
 }
 
-/** `remember: false` = no reemplaza lo que repite "Repetir" (p. ej., el nombre de un botón leído al llegar con Tab). */
-export function speak(text: string, opts: { remember?: boolean } = {}): void {
-  const clean = text.replace(/[*_#]/g, '').trim();
-  if (!clean) return;
-  useVoice.getState().set(opts.remember === false ? { caption: clean } : { lastSpoken: clean, caption: clean });
-  if (!isSynthesisSupported()) return;
-  stopListening();
+/**
+ * Prioridad de lectura:
+ * - `interrupt` (por defecto): algo que la persona pidió (Tab, "Escuchar", cambiar de página). Se lee ya.
+ * - `queue`: avisos automáticos (respuestas del asistente, progreso, alertas). Esperan a que termine
+ *   la lectura actual, no se repiten si el mismo texto se acaba de leer, y no interrumpen un dictado.
+ * `remember: false` = no reemplaza lo que repite "Repetir" (p. ej., el nombre de un botón leído al llegar con Tab).
+ */
+export interface SpeakOptions {
+  remember?: boolean;
+  priority?: 'interrupt' | 'queue';
+}
+
+const DEDUPE_MS = 4_000;
+const MAX_QUEUE = 2;
+let current: { u: SpeechSynthesisUtterance; text: string } | null = null;
+let queue: string[] = [];
+let recent: { text: string; at: number } | null = null;
+
+function utter(clean: string): void {
   const synth = window.speechSynthesis;
-  synth.cancel();
   const u = new SpeechSynthesisUtterance(clean);
   const prefs = usePreferences.getState();
   u.lang = 'es-CL';
@@ -206,13 +217,50 @@ export function speak(text: string, opts: { remember?: boolean } = {}): void {
     u.voice = voice;
     u.lang = voice.lang;
   }
-  u.onstart = () => useVoice.getState().set({ speaking: true });
-  u.onend = () => useVoice.getState().set({ speaking: false, caption: '' });
-  u.onerror = () => useVoice.getState().set({ speaking: false, caption: '' });
+  const finished = () => {
+    // Una lectura cancelada avisa tarde: solo cuenta si sigue siendo la actual.
+    if (current?.u !== u) return;
+    recent = { text: clean, at: Date.now() };
+    current = null;
+    const next = queue.shift();
+    if (next) utter(next);
+    else useVoice.getState().set({ speaking: false, caption: '' });
+  };
+  u.onstart = () => useVoice.getState().set({ speaking: true, caption: clean });
+  u.onend = finished;
+  u.onerror = finished;
+  current = { u, text: clean };
   synth.speak(u);
 }
 
+export function speak(text: string, opts: SpeakOptions = {}): void {
+  const clean = text.replace(/[*_#]/g, '').trim();
+  if (!clean) return;
+  useVoice.getState().set(opts.remember === false ? { caption: clean } : { lastSpoken: clean, caption: clean });
+  if (!isSynthesisSupported()) return;
+  const synth = window.speechSynthesis;
+  // Lo mismo que se está leyendo no se reinicia.
+  if (current?.text === clean && (synth.speaking || synth.pending)) return;
+  if (opts.priority === 'queue') {
+    if (queue.includes(clean) || (recent && recent.text === clean && Date.now() - recent.at < DEDUPE_MS)) return;
+    // Mientras la persona dicta, los avisos automáticos solo quedan escritos (no se corta el micrófono).
+    if (useVoice.getState().listening) return;
+    if (current && (synth.speaking || synth.pending)) {
+      queue.push(clean);
+      if (queue.length > MAX_QUEUE) queue.shift();
+      return;
+    }
+  }
+  queue = [];
+  stopListening();
+  current = null;
+  synth.cancel();
+  utter(clean);
+}
+
 export function stopSpeaking(): void {
+  queue = [];
+  current = null;
   if (isSynthesisSupported()) window.speechSynthesis.cancel();
   useVoice.getState().set({ speaking: false, caption: '' });
 }
@@ -225,5 +273,5 @@ export function repeatLast(): void {
 /** Respuesta de PAUSA: siempre queda escrita; se lee en voz alta si la persona lo prefiere. */
 export function announce(text: string, opts: { forceSpeak?: boolean } = {}): void {
   useVoice.getState().set({ lastSpoken: text });
-  if (opts.forceSpeak || usePreferences.getState().readAloud) speak(text);
+  if (opts.forceSpeak || usePreferences.getState().readAloud) speak(text, { priority: 'queue' });
 }

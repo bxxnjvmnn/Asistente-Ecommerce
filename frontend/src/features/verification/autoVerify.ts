@@ -1,4 +1,4 @@
-import { findMerchantByUrl, type RankedProduct } from '@pausa/shared';
+import { DEFAULT_VERIFY_PLAN, findMerchantByUrl, nextToVerify, type RankedProduct } from '@pausa/shared';
 import { useEffect } from 'react';
 import { ApiRequestError, verifyPrice } from '../../services/api';
 import { useHealth } from '../../store/health';
@@ -6,34 +6,22 @@ import { useSearch } from '../../store/search';
 import { rankFrom } from '../recommendations/useRanked';
 
 /**
- * Verificación automática: después de una búsqueda real, PAUSA revisa la ficha individual de las
- * mejores alternativas (por defecto 3) antes de presentar la recomendación definitiva.
+ * Verificación automática de las mejores alternativas en su ficha individual.
  *
- * - No bloquea: los resultados ya se muestran mientras tanto, marcados como "Confirmando…".
- * - Créditos acotados: como máximo `top + 2` fichas por búsqueda (si una sale agotada u otra
- *   variante, se revisa la siguiente), con caché en el servidor; las fichas ya leídas durante la
- *   búsqueda no vuelven a gastar crédito.
+ * ANTICIPADA: empieza mientras la búsqueda sigue en curso, apenas hay alternativas suficientes
+ * (3 recomendables y 2 tiendas terminadas; reglas en shared/src/verify/plan.ts). Si después llegan
+ * mejores alternativas desde tiendas lentas, también se revisan, dentro del máximo de créditos.
+ *
+ * - No bloquea: los resultados se muestran marcados "Confirmando…" o "Precio leído en la lista".
+ * - Créditos acotados: como máximo 5 fichas por búsqueda + 1 por precio anormalmente bajo, nunca la misma
+ *   ficha dos veces (y el servidor guarda 10 min las ya leídas).
  * - Lo que no se puede comprobar queda "Pendiente de confirmación": nunca se completa.
  */
 
-const EXTRA = 2;
-const CONCURRENCY = 2;
+const PLAN = DEFAULT_VERIFY_PLAN;
+const CONCURRENCY = 3;
 
-let run: { key: string; promise: Promise<void>; ctrl: AbortController } | null = null;
-
-function runKey(): string | null {
-  const s = useSearch.getState();
-  if (s.status !== 'done' || s.mode !== 'firecrawl' || !s.fetchedAt) return null;
-  return `${s.fetchedAt}|${s.criteria?.query ?? ''}`;
-}
-
-function candidates(top: number, attempted: Set<string>): RankedProduct[] {
-  const s = useSearch.getState();
-  return rankFrom(s)
-    .filter((r) => !r.excludedReason)
-    .slice(0, top)
-    .filter((r) => !attempted.has(r.product.id) && !s.verifications[r.product.id] && r.product.sourceType === 'firecrawl');
-}
+let run: { searchId: number; promise: Promise<void>; ctrl: AbortController } | null = null;
 
 async function verifyOne(r: RankedProduct, signal: AbortSignal): Promise<void> {
   const st = useSearch.getState();
@@ -56,62 +44,98 @@ async function verifyOne(r: RankedProduct, signal: AbortSignal): Promise<void> {
           : 'No pude revisar la ficha ahora. Confirma el precio en la tienda antes de pagar.';
     useSearch.getState().markPending(p.id, reason);
   } finally {
-    useSearch.getState().setVerifying(p.id, false);
+    if (!signal.aborted) useSearch.getState().setVerifying(p.id, false);
   }
 }
 
-/** Inicia (o reutiliza) la verificación de la búsqueda actual. Devuelve cuando termina. */
-export function ensureAutoVerify(): Promise<void> {
-  const key = runKey();
-  const top = useHealth.getState().health?.limits.autoVerifyTop ?? 0;
-  if (!key || top <= 0) return Promise.resolve();
-  if (run?.key === key) return run.promise;
-  run?.ctrl.abort();
+/** Espera el próximo cambio del estado de la búsqueda (llega un producto, termina una tienda o una ficha). */
+function nextChange(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const unsub = useSearch.subscribe(() => {
+      unsub();
+      resolve();
+    });
+    signal.addEventListener('abort', () => {
+      unsub();
+      resolve();
+    }, { once: true });
+  });
+}
+
+function startLoop(searchId: number): Promise<void> {
   const ctrl = new AbortController();
   const attempted = new Set<string>();
-  const max = top + EXTRA;
+  const outliersAttempted = new Set<string>();
+  // Al ampliar una búsqueda, las fichas ya revisadas no se repiten.
+  for (const id of Object.keys(useSearch.getState().verifications)) attempted.add(id);
+  let inflight = 0;
+  let started = false;
 
   const promise = (async () => {
-    useSearch.getState().setAutoVerify({ status: 'running', checked: 0, planned: Math.min(top, candidates(top, attempted).length) });
     for (;;) {
-      if (ctrl.signal.aborted || runKey() !== key) return;
-      const todo = candidates(top, attempted).slice(0, max - attempted.size);
-      if (!todo.length) break;
-      // Concurrencia acotada (las fichas se descargan con Firecrawl).
-      for (let i = 0; i < todo.length; i += CONCURRENCY) {
-        const batch = todo.slice(i, i + CONCURRENCY);
-        batch.forEach((r) => attempted.add(r.product.id));
-        await Promise.all(batch.map((r) => verifyOne(r, ctrl.signal)));
-        if (ctrl.signal.aborted) return;
-        const done = Object.keys(useSearch.getState().verifications).length;
-        useSearch.getState().setAutoVerify({ status: 'running', checked: done, planned: Math.max(done, useSearch.getState().autoVerify.planned) });
-      }
-    }
-    if (runKey() === key) {
       const s = useSearch.getState();
-      useSearch.getState().setAutoVerify({ status: 'done', checked: Object.keys(s.verifications).length, planned: s.autoVerify.planned });
+      if (ctrl.signal.aborted || s.searchId !== searchId) return;
+      const ranked = rankFrom(s);
+      const searchDone = s.status !== 'loading';
+      const plan = nextToVerify({ ranked, attempted, outliersAttempted, searchDone, finishedStores: s.progress.filter((p) => p.state !== 'pending').length }, PLAN);
+      const todo = [...plan.ids.map((id) => ({ id, outlier: false })), ...plan.outliers.map((id) => ({ id, outlier: true }))].slice(0, Math.max(0, CONCURRENCY - inflight));
+      for (const { id, outlier } of todo) {
+        const r = ranked.find((x) => x.product.id === id)!;
+        attempted.add(id);
+        if (outlier) outliersAttempted.add(id);
+        inflight++;
+        started = true;
+        useSearch.getState().setAutoVerify({ status: 'running', checked: Object.keys(useSearch.getState().verifications).length, planned: Math.max(PLAN.top, attempted.size) });
+        void verifyOne(r, ctrl.signal).finally(() => {
+          inflight--;
+          if (!ctrl.signal.aborted && useSearch.getState().searchId === searchId) {
+            const st = useSearch.getState();
+            st.setAutoVerify({ status: 'running', checked: Object.keys(st.verifications).length, planned: Math.max(PLAN.top, attempted.size) });
+          }
+        });
+      }
+      if (searchDone && inflight === 0 && todo.length === 0) break;
+      if (s.status === 'error') break;
+      await nextChange(ctrl.signal);
+    }
+    const s = useSearch.getState();
+    if (!ctrl.signal.aborted && s.searchId === searchId && started) {
+      s.setAutoVerify({ status: 'done', checked: Object.keys(s.verifications).length, planned: s.autoVerify.planned });
     }
   })();
-  run = { key, promise, ctrl };
+  run = { searchId, promise, ctrl };
   return promise;
 }
 
-/** Cancela la verificación en curso (nueva búsqueda o búsqueda detenida). */
+function enabled(): boolean {
+  return (useHealth.getState().health?.limits.autoVerifyTop ?? 0) > 0;
+}
+
+/** Verificación de la búsqueda actual (la inicia si hace falta). Resuelve cuando ya no queda nada por revisar. */
+export function ensureAutoVerify(): Promise<void> {
+  const s = useSearch.getState();
+  if (!enabled() || !s.searchId || s.status === 'idle') return Promise.resolve();
+  if (run?.searchId === s.searchId) return run.promise;
+  run?.ctrl.abort();
+  return startLoop(s.searchId);
+}
+
+/** Cancela la verificación en curso (nueva búsqueda o búsqueda descartada). */
 export function cancelAutoVerify() {
   run?.ctrl.abort();
   run = null;
 }
 
-/** Montado una vez (MainLayout): verifica cada búsqueda real terminada, en cualquier modo. */
+/** Montado una vez (MainLayout): cada búsqueda nueva inicia su verificación anticipada. */
 export function useAutoVerify() {
+  const searchId = useSearch((s) => s.searchId);
   const status = useSearch((s) => s.status);
-  const fetchedAt = useSearch((s) => s.fetchedAt);
-  const mode = useSearch((s) => s.mode);
   const top = useHealth((s) => s.health?.limits.autoVerifyTop ?? 0);
   useEffect(() => {
-    if (status === 'loading') cancelAutoVerify();
-    if (status === 'done' && mode === 'firecrawl' && top > 0) void ensureAutoVerify();
-  }, [status, fetchedAt, mode, top]);
+    if (!searchId || top <= 0) return;
+    if (run?.searchId !== searchId) cancelAutoVerify();
+    if (status !== 'idle') void ensureAutoVerify();
+  }, [searchId, status, top]);
 }
 
 /** Resumen en lenguaje sencillo de lo verificado entre las alternativas visibles. */

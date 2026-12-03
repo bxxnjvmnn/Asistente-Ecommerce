@@ -1,4 +1,4 @@
-import { assessPriceCheck, parseQuery, type ParsedQuery, type PriceCheckResponse, type ProductResult, type ProductVerification, type SearchResponse, type SearchSource, type SearchWarning } from '@pausa/shared';
+import { assessPriceCheck, parseQuery, type ParsedQuery, type SearchScope, type PriceCheckResponse, type ProductResult, type ProductVerification, type SearchResponse, type SearchSource, type SearchWarning } from '@pausa/shared';
 import { create } from 'zustand';
 import { ApiRequestError, searchProducts } from '../services/api';
 
@@ -55,8 +55,30 @@ interface SearchState {
   /** Fuente elegida por la persona: catálogo ficticio aunque la búsqueda real esté disponible. */
   preferDemo: boolean;
   setPreferDemo: (v: boolean) => void;
+  /** Búsqueda rápida (por defecto) o ampliada (también las tiendas lentas). */
+  scope: SearchScope;
+  setScope: (v: SearchScope) => void;
+  /** Alcance de la búsqueda mostrada (lo informa el servidor). */
+  resultScope: SearchScope | null;
+  /** Identificador de cada búsqueda: lo que llega de una búsqueda anterior se ignora. */
+  searchId: number;
+  /**
+   * Recomendaciones ya presentadas a la persona (modo asistido). Si después llegan mejores alternativas,
+   * NO reemplazan a estas sin aviso: se ofrecen con "Ver alternativas actualizadas".
+   */
+  pinnedIds: string[] | null;
+  setPinned: (ids: string[] | null) => void;
 
-  run: (input: { query: string; budgetMax?: number | null; preferences?: Partial<ParsedQuery['preferences']>; demo?: boolean; category?: string | null }) => Promise<void>;
+  run: (input: {
+    query: string;
+    budgetMax?: number | null;
+    preferences?: Partial<ParsedQuery['preferences']>;
+    demo?: boolean;
+    category?: string | null;
+    scope?: SearchScope;
+    /** Ampliar la búsqueda actual: conserva productos, fichas revisadas, selección y recomendaciones presentadas. */
+    extend?: boolean;
+  }) => Promise<void>;
   cancel: () => void;
   /** Cambia el presupuesto sin volver a consultar Firecrawl. */
   setBudget: (budgetMax: number | null) => void;
@@ -94,19 +116,29 @@ const initial = {
   visibleCount: 3,
   selectedId: null,
   controller: null,
+  resultScope: null as SearchScope | null,
+  pinnedIds: null as string[] | null,
 };
+
+let searchSeq = 0;
 
 export const useSearch = create<SearchState>()((set, get) => ({
   ...initial,
 
   preferDemo: false,
   setPreferDemo: (preferDemo) => set({ preferDemo }),
+  scope: 'quick',
+  setScope: (scope) => set({ scope }),
+  searchId: 0,
+  setPinned: (pinnedIds) => set({ pinnedIds }),
 
-  run: async ({ query, budgetMax, preferences, demo: demoArg, category }) => {
+  run: async ({ query, budgetMax, preferences, demo: demoArg, category, scope: scopeArg, extend }) => {
     const demo = demoArg ?? (get().preferDemo || undefined);
+    const scope = scopeArg ?? get().scope;
     // Cancela la búsqueda anterior si sigue en curso (búsquedas obsoletas).
     get().controller?.abort();
     const controller = new AbortController();
+    const prev = get();
     const parsed = parseQuery(query);
     const criteria: ActiveCriteria = {
       query,
@@ -116,11 +148,16 @@ export const useSearch = create<SearchState>()((set, get) => ({
       preferences: { ...parsed.preferences, ...preferences },
       category: category ?? parsed.category,
     };
-    set({ ...initial, status: 'loading', statusMessage: 'Estoy buscando productos en diferentes tiendas', criteria, controller, visibleCount: get().visibleCount || 3 });
+    const searchId = ++searchSeq;
+    // Ampliar: lo ya revisado se conserva (sin volver a gastar créditos en las mismas fichas).
+    const kept = extend && prev.criteria?.query === query
+      ? { products: prev.products, priceChecks: prev.priceChecks, verifications: prev.verifications, selectedId: prev.selectedId, pinnedIds: prev.pinnedIds }
+      : {};
+    set({ ...initial, ...kept, status: 'loading', statusMessage: 'Estoy buscando productos en diferentes tiendas', criteria, controller, searchId, visibleCount: get().visibleCount || 3 });
 
     try {
       const response: SearchResponse = await searchProducts(
-        { query, budgetMax: criteria.budgetMax, category: criteria.category, requiredFeatures: criteria.requiredFeatures, preferences: criteria.preferences, demo },
+        { query, budgetMax: criteria.budgetMax, category: criteria.category, requiredFeatures: criteria.requiredFeatures, preferences: criteria.preferences, demo, ...(demo ? {} : { scope }) },
         (e) => {
           if (get().controller !== controller) return;
           if (e.type === 'status') set({ statusMessage: e.message });
@@ -134,9 +171,11 @@ export const useSearch = create<SearchState>()((set, get) => ({
         controller.signal,
       );
       if (get().controller !== controller) return;
-      set({
+      set((s) => ({
         status: 'done',
-        products: response.products,
+        // Lo revisado en la ficha mientras seguía la búsqueda manda sobre lo leído en la lista.
+        products: mergeChecked(response.products, s),
+        resultScope: response.scope ?? null,
         mode: response.mode,
         warnings: response.warnings,
         sources: response.sources,
@@ -146,7 +185,7 @@ export const useSearch = create<SearchState>()((set, get) => ({
         timings: response.timings ?? null,
         statusMessage: response.products.length ? 'Ya encontré algunas opciones' : 'No encontré productos para esa búsqueda',
         controller: null,
-      });
+      }));
     } catch (err) {
       if (controller.signal.aborted) return;
       const e = err instanceof ApiRequestError ? err : new ApiRequestError('unknown', 'Ocurrió un problema con la búsqueda.', true);
@@ -229,3 +268,11 @@ export const useSearch = create<SearchState>()((set, get) => ({
     set({ ...initial });
   },
 }));
+
+/** Productos de la respuesta final, conservando los datos ya confirmados en la ficha durante la búsqueda. */
+function mergeChecked(fresh: ProductResult[], s: Pick<SearchState, 'products' | 'priceChecks'>): ProductResult[] {
+  const out = fresh.map((p) => (s.priceChecks[p.id] ? (s.products.find((x) => x.id === p.id) ?? p) : p));
+  // Al ampliar, lo que ya se mostraba y no volvió a llegar se conserva.
+  for (const p of s.products) if (!out.some((x) => x.id === p.id)) out.push(p);
+  return out;
+}

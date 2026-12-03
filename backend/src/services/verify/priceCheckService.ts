@@ -6,6 +6,7 @@ import { looksLikeLoginWall } from '../normalization/listingParser';
 import { PRODUCT_PATH } from '../normalization/patterns';
 import { extractStructuredProduct, type StructuredProduct } from '../normalization/structuredData';
 import { SearchError } from '../search/providers';
+import type { StoreStats } from '../search/storeStats';
 
 type CachedCheck = Pick<PriceCheckResponse, 'url' | 'pagePrices' | 'availability' | 'pageTitle' | 'pageModel' | 'pageBrand' | 'pageSeller' | 'pageFound' | 'checkedAt'>;
 
@@ -23,6 +24,7 @@ export class PriceCheckService {
   constructor(
     private readonly client: FirecrawlClient,
     cacheTtlSeconds: number,
+    private readonly stats?: StoreStats,
   ) {
     this.cache = new MemoryCache<CachedCheck>(cacheTtlSeconds * 1000);
   }
@@ -87,6 +89,8 @@ export class PriceCheckService {
       const status = data.metadata?.statusCode ?? 200;
       const missing = !sd && (status === 404 || status === 410 || NOT_FOUND.test((data.markdown ?? '').slice(0, 4000)));
       base = this.remember(url, sd, !missing);
+      // ¿Esta tienda publica datos legibles en su ficha? (se usa para conocer su rendimiento)
+      this.stats?.recordVerification(url.toString(), Boolean(sd?.prices.length));
     }
     if (!base.pageFound) {
       return { ...base, status: 'unavailable', pagePrice: null, cached, message: 'La tienda indica que esta ficha ya no existe (página no encontrada). No lo recomendamos: busca el producto de nuevo en la tienda.' };

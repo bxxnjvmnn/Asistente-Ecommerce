@@ -6,7 +6,8 @@ import { LogoMark } from '../components/Logo';
 import { useAssistant } from '../features/conversation/assistant';
 import { ProductCard } from '../features/search/ProductCard';
 import { RiskResult } from '../features/fraud-protection/RiskResult';
-import { useRanked } from '../features/recommendations/useRanked';
+import { newerThanPinned, useDisplayed, useRanked } from '../features/recommendations/useRanked';
+import { ExtendSearchButton, ScopeSwitch } from '../features/search/ExtendSearch';
 import { MicButton, RepeatButton, VoiceStatus } from '../features/voice/VoiceControls';
 import { usePreferences } from '../store/preferences';
 import { useSearch, type StoreProgress } from '../store/search';
@@ -94,7 +95,10 @@ function SearchStatusBox() {
             <Square aria-hidden className="h-4 w-4" /> Detener búsqueda
           </button>
         </div>
-        {products.length > 0 && <p className="mt-2 text-slate-700">Puedes revisar las opciones que ya llegaron. El orden puede cambiar cuando terminen las demás tiendas.</p>}
+        {products.length > 0 && <p className="mt-2 text-slate-700">Puedes revisar las opciones que ya llegaron. Son preliminares: todavía estoy consultando otras tiendas.</p>}
+        <div className="mt-2">
+          <AutoVerifyStatus />
+        </div>
         <StoreProgressList />
       </div>
     );
@@ -114,6 +118,7 @@ function SearchStatusBox() {
     return (
       <div className="space-y-2">
         <AutoVerifyStatus />
+        <ExtendSearchButton />
         {incomplete && <p className="rounded-2xl bg-warn/10 p-3 text-warn-ink">Algunas tiendas no pudieron revisarse. La búsqueda puede estar incompleta.</p>}
         {warnings
           .filter((w) => w.code !== 'demo_mode' && w.code !== 'incomplete')
@@ -143,20 +148,28 @@ function SearchStatusBox() {
 
 function AssistedResults() {
   const ranked = useRanked();
-  const { status, visibleCount, showMore, criteria, setBudget } = useSearch();
+  const displayed = useDisplayed();
+  const { status, visibleCount, showMore, criteria, setBudget, pinnedIds, setPinned, progress } = useSearch();
+  const newer = newerThanPinned(ranked, pinnedIds, pinnedIds?.length ?? 0);
+  const pendingStores = status === 'loading' ? progress.filter((p) => p.state === 'pending').map((p) => p.merchantName) : [];
   const [editingBudget, setEditingBudget] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
   if (status !== 'done' && !(status === 'loading' && ranked.length)) return null;
   if (!ranked.length) return null;
-  const visible = ranked.slice(0, visibleCount);
+  const visible = displayed.slice(0, visibleCount);
 
   return (
     <section aria-labelledby="resultados-titulo" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="resultados-titulo" className="text-2xl font-bold text-petrol">
-            Alternativas recomendadas
+            Alternativas recomendadas{pendingStores.length ? ' (preliminares)' : ''}
           </h2>
+          {pendingStores.length > 0 && (
+            <p className="font-semibold text-petrol">
+              Todavía estoy consultando {pendingStores.join(', ')}. Las tarjetas indican qué precio ya se confirmó en la ficha.
+            </p>
+          )}
           <p className="text-slate-700">
             {criteria?.budgetMax ? `Presupuesto: hasta ${formatCLP(criteria.budgetMax)}. ` : 'Sin presupuesto máximo. '}
             <button type="button" className="font-semibold text-teal-dark underline" onClick={() => setEditingBudget((v) => !v)} aria-expanded={editingBudget}>
@@ -188,6 +201,16 @@ function AssistedResults() {
           <Telescope aria-hidden className="h-5 w-5" /> Ver todos ({ranked.length}) con filtros
         </Link>
       </div>
+      {newer.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-teal-dark/40 bg-teal-light/15 p-4">
+          <p className="flex-1 font-semibold text-petrol">
+            {newer.length === 1 ? 'Llegó una alternativa nueva que podría' : `Llegaron ${newer.length} alternativas nuevas que podrían`} convenirte más (de {[...new Set(newer.map((r) => r.product.merchant.name))].join(', ')}). Tu lista no cambió.
+          </p>
+          <button type="button" className="btn-secondary" onClick={() => setPinned(ranked.filter((r) => !r.excludedReason).slice(0, pinnedIds?.length ?? visibleCount).map((r) => r.product.id))}>
+            Ver alternativas actualizadas
+          </button>
+        </div>
+      )}
       <ol className="grid list-none gap-5 md:grid-cols-2 lg:grid-cols-3">
         {visible.map((r, i) => (
           <li key={r.product.id}>
@@ -257,7 +280,7 @@ export function HomePage() {
             autoComplete="off"
             onChange={(e) => setText(e.target.value)}
           />
-          {prefs.voiceSearch && <MicButton onResult={submit} label="Buscar por voz" />}
+          {prefs.voiceSearch && <MicButton onResult={submit} label="Buscar hablando (micrófono)" />}
           <button type="submit" className="btn-primary !rounded-full !px-5 sm:!px-7" aria-label="Buscar">
             <Search aria-hidden className="h-6 w-6" />
             <span className="hidden sm:inline">Buscar</span>
@@ -266,7 +289,10 @@ export function HomePage() {
         <div className="mx-auto max-w-3xl text-left">
           <VoiceStatus showTranscript={prefs.transcripts} />
         </div>
-        <SourceSwitch />
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <SourceSwitch />
+          <ScopeSwitch />
+        </div>
       </section>
 
       <Conversation />

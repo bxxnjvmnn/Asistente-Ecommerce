@@ -103,7 +103,7 @@ export function AccessibilityPage() {
           <Toggle k="highContrast" label="Alto contraste" />
           <Toggle k="largeButtons" label="Botones grandes" hint="Botones de al menos 56 píxeles y texto de 18 píxeles." />
           <Toggle k="readableFont" label="Letra de alta legibilidad" hint="Usa la tipografía Atkinson Hyperlegible." />
-          <Toggle k="readAloud" label="Leer respuestas en voz alta" />
+          <Toggle k="readAloud" label="Ayuda por voz: leer en voz alta" hint="Lo mismo que el botón «Ayuda por voz» de arriba. Usa la voz del navegador; no usa el micrófono." />
         </Group>
 
         <Group icon={<Lightbulb aria-hidden className="h-6 w-6" />} title="Comprender mejor las instrucciones">
@@ -121,7 +121,7 @@ export function AccessibilityPage() {
         </Group>
 
         <Group icon={<Keyboard aria-hidden className="h-6 w-6" />} title="Utilizar sin escribir demasiado">
-          <Toggle k="voiceSearch" label="Búsqueda por voz" hint="Muestra el botón de micrófono." />
+          <Toggle k="voiceSearch" label="Buscar hablando (micrófono)" hint="Muestra el botón de micrófono para dictar tu búsqueda. Es distinto de la Ayuda por voz, que lee en voz alta." />
           <Toggle k="voiceConsent" label="Permiso para usar el micrófono" hint="Si lo apagas, PAUSA vuelve a explicarte cómo funciona la voz antes de encender el micrófono." />
           <Toggle k="quickButtons" label="Botones de respuesta rápida" />
           <Toggle k="keyboardShortcuts" label="Atajos de teclado" />

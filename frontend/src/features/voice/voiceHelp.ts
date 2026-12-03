@@ -19,7 +19,7 @@ import { announce, isSynthesisSupported, speak, stopSpeaking, useVoice } from '.
  */
 
 export const VOICE_HELP_ON =
-  'Ayuda por voz activada. Leeré en voz alta las respuestas, los resultados, cada página que abras y los botones a los que llegues con la tecla Tab. Para desactivarla, usa el mismo botón, arriba de la página.';
+  'Ayuda por voz activada. Leeré en voz alta las respuestas, los resultados, cada página que abras y los botones a los que llegues con la tecla Tab. Para desactivarla, usa el mismo botón, arriba de la página. Si ya usas un lector de pantalla, como VoiceOver, no la necesitas: se oirían dos voces.';
 export const VOICE_HELP_OFF = 'Ayuda por voz desactivada.';
 
 export function useVoiceHelpEnabled(): boolean {
@@ -109,8 +109,7 @@ export function useVoiceHelp(): void {
     if (!on) return;
     return useAnnouncer.subscribe((s, prev) => {
       if (!s.alert || s.alert.id === prev.alert?.id) return;
-      const busy = isSynthesisSupported() && (window.speechSynthesis.speaking || window.speechSynthesis.pending);
-      if (!busy) speak(s.alert.text);
+      speak(s.alert.text, { priority: 'queue' });
     });
   }, [on]);
 

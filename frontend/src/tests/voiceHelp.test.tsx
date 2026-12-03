@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../App';
-import { speak, useVoice } from '../features/voice/speech';
+import { announce, speak, startListening, stopSpeaking, useVoice } from '../features/voice/speech';
 import { describeControl, pageIntro, VOICE_HELP_ON } from '../features/voice/voiceHelp';
 import { useAnnouncer } from '../store/announcer';
 import { DEFAULT_PREFERENCES, usePreferences } from '../store/preferences';
@@ -14,8 +14,13 @@ import { DEFAULT_PREFERENCES, usePreferences } from '../store/preferences';
  */
 let spoken: string[] = [];
 
+let synthState = { speaking: false, pending: false };
+let utterances: { text: string; onend: (() => void) | null }[] = [];
+
 function stubSynthesis() {
   spoken = [];
+  utterances = [];
+  synthState = { speaking: false, pending: false };
   vi.stubGlobal('SpeechSynthesisUtterance', class {
     text: string;
     lang = '';
@@ -30,7 +35,20 @@ function stubSynthesis() {
   });
   Object.defineProperty(window, 'speechSynthesis', {
     configurable: true,
-    value: { speak: (u: { text: string }) => spoken.push(u.text), cancel: () => {}, getVoices: () => [], speaking: false, pending: false },
+    value: {
+      speak: (u: { text: string; onend: (() => void) | null }) => {
+        spoken.push(u.text);
+        utterances.push(u);
+      },
+      cancel: () => {},
+      getVoices: () => [],
+      get speaking() {
+        return synthState.speaking;
+      },
+      get pending() {
+        return synthState.pending;
+      },
+    },
   });
 }
 
@@ -47,6 +65,8 @@ beforeEach(() => {
   useVoice.setState({ listening: false, lastSpoken: '', caption: '' });
   useAnnouncer.setState({ alert: null, polite: '' });
   stubSynthesis();
+  stopSpeaking();
+  spoken = [];
 });
 afterEach(() => {
   delete (window as { speechSynthesis?: unknown }).speechSynthesis;
@@ -127,5 +147,83 @@ describe('Lectura de controles al llegar con el teclado', () => {
   it('la presentación de la página usa solo lo que está escrito en ella', () => {
     document.body.innerHTML = `<main id="contenido"><header><h1>Mis comparaciones</h1><p>Compara hasta 3 productos.</p></header></main>`;
     expect(pageIntro()).toBe('Mis comparaciones. Compara hasta 3 productos.');
+  });
+});
+
+describe('Sin repeticiones ni interrupciones excesivas (síntesis simulada)', () => {
+  /** Termina la lectura actual, como lo haría el navegador. */
+  const finishCurrent = () => {
+    synthState.speaking = false;
+    utterances.at(-1)?.onend?.();
+  };
+
+  it('un aviso automático espera a que termine la lectura en curso, y no se repite', () => {
+    usePreferences.setState({ readAloud: true });
+    announce('Encontré 12 opciones. La opción 1 es un Smart TV.');
+    synthState.speaking = true;
+    announce('Ya encontré algunas opciones. Sigo revisando otras tiendas.');
+    announce('Ya encontré algunas opciones. Sigo revisando otras tiendas.');
+    expect(spoken).toEqual(['Encontré 12 opciones. La opción 1 es un Smart TV.']);
+    finishCurrent();
+    expect(spoken).toEqual(['Encontré 12 opciones. La opción 1 es un Smart TV.', 'Ya encontré algunas opciones. Sigo revisando otras tiendas.']);
+    finishCurrent();
+    // El mismo aviso, recién leído, no se vuelve a leer.
+    announce('Ya encontré algunas opciones. Sigo revisando otras tiendas.');
+    expect(spoken).toHaveLength(2);
+  });
+
+  it('lo que la persona pide (Tab, "Escuchar") se lee de inmediato y descarta los avisos en cola', () => {
+    usePreferences.setState({ readAloud: true });
+    announce('Encontré 12 opciones.');
+    synthState.speaking = true;
+    announce('Revisé las fichas.');
+    speak('Comparaciones, enlace', { remember: false });
+    expect(spoken.at(-1)).toBe('Comparaciones, enlace');
+    finishCurrent();
+    expect(spoken).not.toContain('Revisé las fichas.');
+  });
+
+  it('un aviso automático no corta un dictado en curso (queda escrito)', () => {
+    usePreferences.setState({ readAloud: true });
+    useVoice.setState({ listening: true });
+    announce('Ya encontré algunas opciones.');
+    expect(spoken).toEqual([]);
+    expect(useVoice.getState().lastSpoken).toBe('Ya encontré algunas opciones.');
+  });
+});
+
+describe('Si falla el reconocimiento de voz ("Buscar hablando")', () => {
+  it('la ayuda por voz sigue leyendo y la búsqueda escrita sigue disponible', async () => {
+    const w = window as unknown as { webkitSpeechRecognition?: unknown };
+    class FailingRec {
+      lang = '';
+      interimResults = false;
+      continuous = false;
+      maxAlternatives = 1;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onresult: ((e: unknown) => void) | null = null;
+      start() {
+        this.onstart?.();
+        this.onerror?.({ error: 'network' });
+        this.onend?.();
+      }
+      stop() {}
+      abort() {}
+      addEventListener() {}
+    }
+    w.webkitSpeechRecognition = FailingRec;
+    renderApp('/');
+    startListening(() => {});
+    expect(useVoice.getState().errorCode).toBe('network');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Ayuda por voz' }));
+    expect(spoken.at(-1)).toMatch(/^Ayuda por voz activada/);
+    const input = screen.getByLabelText('Escribe lo que necesitas');
+    await user.type(input, 'televisor');
+    expect(input).toHaveValue('televisor');
+    expect(screen.getByRole('button', { name: 'Buscar' })).toBeEnabled();
+    delete w.webkitSpeechRecognition;
   });
 });

@@ -211,6 +211,17 @@ Hacerla con la voz real del navegador. Las pruebas automáticas solo comprueban 
 
 ---
 
+## 14. Búsqueda rápida, ampliada y resultados progresivos (Firecrawl real)
+
+Requiere `FIRECRAWL_API_KEY` y `DEMO_MODE=false` en `backend/.env`. Consume créditos (≈ 6–10 por búsqueda).
+
+1. Con "Rápida" seleccionado, buscar "lavadora". **Esperado:** primeros productos en pocos segundos con el título "(preliminares)" y el texto "Todavía estoy consultando…"; la recomendación llega antes de que terminen todas las tiendas, dice qué tiendas faltan y no presenta como confirmado un precio que no lo está.
+2. Elegir la opción 2. Esperar el final. **Esperado:** "Terminé de revisar las tiendas"; la opción elegida y el orden de la lista **no cambian**. Si apareció algo mejor, se ofrece "Ver alternativas actualizadas".
+3. **Esperado:** entre las 3 primeras no hay "Llave al Muro", "Limpia lavadoras" ni "Instalación". Buscar "repuesto lavadora": esos productos sí pueden aparecer.
+4. Presionar "Buscar también en Lider…". **Esperado:** las tiendas ya consultadas dicen "leída hace un momento, sin costo"; solo se consulta Lider; se conserva la selección.
+5. Presionar "Detener búsqueda" a mitad de una búsqueda. **Esperado:** se detiene y no siguen llegando productos.
+6. Con la ayuda por voz activada: la búsqueda habla al empezar, al recomendar y al terminar, sin repetir mensajes ni anunciar cada tienda.
+
 ## Registro
 
 | Fecha | Persona | Navegador y versión | Fuente (real / demostración) | Pruebas hechas | Problemas encontrados |

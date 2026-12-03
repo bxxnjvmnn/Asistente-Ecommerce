@@ -84,7 +84,7 @@ Otras comprobaciones:
 - El permiso del micrófono está concedido.
 - El reconocimiento solo se crea con un clic, nunca en efectos de React, así que `StrictMode` no lo duplica.
 
-**Causa más probable:** la prueba se hizo en **Brave**, que está instalado en el equipo. Si el error aparece en Chrome, anotar la versión y repetir `npm run check:voice -- chrome …`.
+**Causa: no confirmada.** Todavía no se sabe en qué navegador ocurrió el error original. Brave reproduce exactamente ese error y Chrome no lo produjo en las pruebas automatizadas, pero eso no prueba que el error haya ocurrido en Brave. Hay que registrar el navegador y su versión cuando vuelva a aparecer y repetir `npm run check:voice -- <navegador> …`. Mientras tanto, PAUSA trata Brave como navegador sin dictado, y en cualquier navegador el error ofrece «Intentar de nuevo» y la búsqueda escrita.
 
 **Errores propios corregidos:**
 
@@ -117,6 +117,27 @@ Al activarla (con el mouse, el dedo o el teclado), PAUSA lo confirma en voz alta
 Usa la voz del navegador (`speechSynthesis`): sin servicios de pago y sin grabar nada. Activarla enciende las preferencias existentes "Leer respuestas en voz alta" y "Repetir instrucciones"; desactivarla las apaga. Si el navegador no puede hablar, lo dice y no se activa.
 
 **Límites:** no reemplaza a un lector de pantalla y no lee el contenido de las tiendas reales (otra pestaña). Si la persona usa VoiceOver, NVDA o TalkBack, no necesita activarla: se oirían las dos voces. Código: `frontend/src/features/voice/voiceHelp.ts` y `VoiceHelpButton.tsx`.
+
+**Dos funciones distintas, con nombres distintos** (2026-12-03):
+
+| | Ayuda por voz | Buscar hablando |
+| --- | --- | --- |
+| Qué hace | **Síntesis de voz:** PAUSA lee en voz alta | **Reconocimiento de voz:** la persona dicta |
+| Micrófono | No lo usa | Sí, con consentimiento previo |
+| Dónde | Botón arriba a la derecha; en Accesibilidad, "Ayuda por voz: leer en voz alta" | Botón "Buscar hablando (micrófono)" junto al buscador |
+| Si el navegador no la tiene | Lo dice y no se activa | El botón queda deshabilitado con la explicación; se puede escribir |
+
+Son independientes: si el reconocimiento falla (por ejemplo, `network`), la lectura en voz alta y la búsqueda escrita siguen funcionando (prueba en `voiceHelp.test.tsx`).
+
+**Sin repeticiones ni interrupciones excesivas** (`speech.ts`):
+
+- Lo que la persona pide (Tab sobre un control, "Escuchar", "Repetir") se lee **de inmediato** y descarta los avisos pendientes.
+- Los avisos automáticos (resultados, "Terminé de revisar las tiendas", alertas) **esperan** a que termine la lectura en curso, en una cola de 2 como máximo; si hay más, se descartan los más antiguos.
+- El mismo aviso no se repite si se leyó en los últimos 4 s.
+- Un aviso automático no corta un dictado en curso: queda escrito y se puede oír con "Repetir".
+- Una búsqueda habla tres veces como máximo: al empezar ("Busco…"), al recomendar y al terminar las tiendas que faltaban (solo si recomendó antes; incluye el aviso de alternativas nuevas). No anuncia cada tienda ni cada ficha.
+
+**Con VoiceOver:** al activar la ayuda, PAUSA advierte que con un lector de pantalla no hace falta. La ayuda por voz no cambia las regiones vivas (`aria-live`) que usa el lector, pero si ambas están activas se oirán dos voces: PAUSA no puede saber si hay un lector de pantalla abierto. Sin probar con VoiceOver real (§6).
 
 ### Lo que entiende la conversación
 

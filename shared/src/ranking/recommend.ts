@@ -1,6 +1,7 @@
 import { formatCLP } from '../format';
 import type { ProductResult } from '../schemas/product';
 import { normalizeText, sameTerm, tokenize } from '../text';
+import { classifyListing, PRODUCT_KIND_LABELS, type ProductKind } from '../productKind';
 import type { ProductVerification } from '../verify/assess';
 
 /**
@@ -56,6 +57,10 @@ export interface RankedProduct {
   /** Revisión de la ficha individual, si se hizo. */
   verification: ProductVerification | null;
   explanation: string;
+  /** Producto principal, accesorio, repuesto, instalación, complementario o reacondicionado (según el título). */
+  kind?: ProductKind;
+  /** Precio muy por debajo del resto: necesita revisar su ficha antes de recomendarlo. */
+  priceOutlier?: boolean;
 }
 
 const EASE_PATTERNS: { re: RegExp; label: string }[] = [
@@ -98,7 +103,8 @@ function featureMatches(p: ProductResult, feature: string): boolean {
 }
 
 const OUTLIER_RATIO = 0.25;
-export const PRICE_OUTLIER_NOTICE = 'Su precio es mucho menor que el de las demás opciones de esta búsqueda. Revisa en la tienda que sea el producto completo y no un accesorio, un repuesto o un servicio.';
+export const PRICE_OUTLIER_NOTICE = 'Su precio es mucho menor que el de las demás opciones de esta búsqueda. PAUSA revisa su ficha antes de recomendarlo; confirma en la tienda que sea el producto completo y no un accesorio, un repuesto o un servicio.';
+export const PRICE_OUTLIER_CONFIRMED_NOTICE = 'La ficha de la tienda confirma este precio, mucho menor que el de las demás opciones. Revisa que sea el producto completo y no un accesorio o un repuesto.';
 
 function needScore(p: ProductResult, query: string): number {
   const q = tokenize(query);
@@ -217,8 +223,14 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
       notices.push('Según la tienda, es un producto reacondicionado o usado, no nuevo. Revisa su garantía.');
     }
     if (p.availability === 'unknown') missingInfo.push('Disponibilidad no informada por la tienda.');
+    // Precio anormalmente bajo: no se excluye; se pide revisar la ficha (verificación adicional).
     const outlier = isPriceOutlier(p.price);
-    if (outlier) notices.push(PRICE_OUTLIER_NOTICE);
+    const pageConfirmed = verification?.state === 'confirmed' || verification?.state === 'price_updated';
+    if (outlier) notices.push(pageConfirmed ? PRICE_OUTLIER_CONFIRMED_NOTICE : PRICE_OUTLIER_NOTICE);
+
+    // ¿Es lo que la persona pidió? Accesorios, repuestos o instalación solo si los buscó.
+    const kind = classifyListing(p.title, criteria.query);
+    if (!kind.intended) excludedReason ??= `Parece ${PRODUCT_KIND_LABELS[kind.kind]}${kind.word ? ` (por “${kind.word}” en el nombre)` : ''}, no el producto que buscas.`;
 
     const need = needScore(p, criteria.query);
     const breakdown = { need, price, features, shipping, ease: easeScore, availability };
@@ -237,11 +249,11 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
         : 'Coincide con lo que buscas, pero la tienda entrega poca información para compararla.';
 
     // Lo reacondicionado no se presenta como primera opción si la persona no lo pidió.
-    if (notices.some((n) => n !== PRICE_OUTLIER_NOTICE) && !/reacondicionad|usad/.test(normalizeText(criteria.query))) score *= 0.85;
-    if (outlier) score *= 0.6;
+    if (notices.some((n) => n !== PRICE_OUTLIER_NOTICE && n !== PRICE_OUTLIER_CONFIRMED_NOTICE) && !/reacondicionad|usad/.test(normalizeText(criteria.query))) score *= 0.85;
+    if (outlier) score *= pageConfirmed ? 0.85 : 0.6;
 
     const totalCost = p.price !== null && p.shippingCost !== null ? p.price + p.shippingCost : null;
-    return { product: p, score: Math.round(score * 1000) / 1000, breakdown, withinBudget, reasons, missingInfo, excludedReason, notices, totalCost, verification, explanation };
+    return { product: p, score: Math.round(score * 1000) / 1000, breakdown, withinBudget, reasons, missingInfo, excludedReason, notices, totalCost, verification, explanation, kind: kind.kind, priceOutlier: outlier };
   });
 
   return ranked.sort((a, b) => {

@@ -100,7 +100,7 @@ test.describe('Accesibilidad', () => {
       Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined, configurable: true });
     });
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Búsqueda por voz no disponible en este navegador' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Buscar hablando no está disponible en este navegador' })).toBeDisabled();
     await page.getByLabel('Escribe lo que necesitas').fill('Necesito una lavadora hasta 300 mil');
     await page.getByLabel('Escribe lo que necesitas').press('Enter');
     // Todo lo que PAUSA dice queda escrito en la conversación (transcripción).
@@ -116,7 +116,7 @@ test.describe('Accesibilidad', () => {
       Object.defineProperty(window, 'webkitSpeechRecognition', { value: FakeRec, configurable: true });
     });
     await page.goto('/');
-    const mic = page.getByRole('button', { name: 'Buscar por voz' });
+    const mic = page.getByRole('button', { name: 'Buscar hablando (micrófono)' });
     await mic.focus();
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Antes de usar el micrófono' });

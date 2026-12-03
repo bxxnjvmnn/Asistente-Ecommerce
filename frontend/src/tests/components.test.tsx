@@ -70,7 +70,7 @@ describe('Página principal', () => {
     expect(screen.getByRole('heading', { level: 1, name: '¿Qué necesitas comprar hoy?' })).toBeInTheDocument();
     expect(screen.getByText(/Busco en varias tiendas, reviso los precios en la ficha/)).toBeInTheDocument();
     expect(screen.getByLabelText('Escribe lo que necesitas')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Buscar por voz|no disponible/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Buscar hablando|no está disponible/ })).toBeInTheDocument();
     // Inicio simple: bajo el buscador no hay ejemplos, categorías ni tarjetas informativas.
     expect(screen.queryByRole('button', { name: /Necesito una lavadora económica/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Categorías' })).not.toBeInTheDocument();
@@ -300,7 +300,7 @@ describe('Voz', () => {
   it('navegador sin reconocimiento: micrófono deshabilitado con alternativa escrita', () => {
     mockApi();
     renderApp('/');
-    expect(screen.getByRole('button', { name: 'Búsqueda por voz no disponible en este navegador' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Buscar hablando no está disponible en este navegador' })).toBeDisabled();
     expect(screen.getByLabelText('Escribe lo que necesitas')).toBeEnabled();
   });
 
@@ -316,7 +316,7 @@ describe('Voz', () => {
     (window as unknown as { webkitSpeechRecognition: unknown }).webkitSpeechRecognition = FakeRec;
     const user = userEvent.setup();
     renderApp('/');
-    await user.click(screen.getByRole('button', { name: 'Buscar por voz' }));
+    await user.click(screen.getByRole('button', { name: 'Buscar hablando (micrófono)' }));
     // Primero, el consentimiento informado.
     await user.click(await screen.findByRole('button', { name: /Entiendo, activar el micrófono/ }));
     expect(await screen.findByText(/No tengo permiso para usar el micrófono/)).toBeInTheDocument();
@@ -343,7 +343,7 @@ describe('Voz', () => {
     const user = userEvent.setup();
     renderApp('/');
     usePreferences.setState({ voiceConsent: true });
-    await user.click(screen.getByRole('button', { name: 'Buscar por voz' }));
+    await user.click(screen.getByRole('button', { name: 'Buscar hablando (micrófono)' }));
     expect(await within(await screen.findByRole('log')).findByText(/¿Cuánto te gustaría gastar como máximo\?/)).toBeInTheDocument();
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition;
   });
@@ -360,7 +360,7 @@ describe('Voz', () => {
     (window as unknown as { webkitSpeechRecognition: unknown }).webkitSpeechRecognition = FakeRec;
     const user = userEvent.setup();
     renderApp('/');
-    await user.click(screen.getByRole('button', { name: 'Buscar por voz' }));
+    await user.click(screen.getByRole('button', { name: 'Buscar hablando (micrófono)' }));
     expect(await screen.findByText(/el audio se envía a los servicios de Google/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Prefiero escribir/ }));
     expect(started).toBe(0);

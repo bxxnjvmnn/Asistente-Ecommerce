@@ -3,6 +3,10 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { listingRelevance } from '../src/services/normalization/listingParser';
+import type { AppConfig } from '../src/config';
+import { FirecrawlClient } from '../src/services/firecrawl/client';
+import { FirecrawlProvider } from '../src/services/firecrawl/firecrawlProvider';
+import { StoreStats } from '../src/services/search/storeStats';
 import { mockFetch, SECRET, testConfig } from './helpers';
 
 /**
@@ -22,54 +26,204 @@ const PARIS_TV_MD = ['# Resultados para "televisor"', card('LED Smart TV 50\'\' 
 
 const page = (url: string, markdown: string) => ({ status: 200, json: { success: true, data: { markdown, metadata: { url, sourceURL: url, statusCode: 200 } } } });
 
-function app(scrape: (url: string) => { status: number; json: unknown } | Promise<{ status: number; json: unknown }>, web: unknown[] = []) {
+function app(scrape: (url: string) => { status: number; json: unknown } | Promise<{ status: number; json: unknown }>, web: unknown[] = [], over: Partial<AppConfig> = {}) {
   const m = mockFetch((path, body) => (path === '/v2/search' ? { status: 200, json: { success: true, data: { web } } } : scrape(body.url)));
-  const a = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false, retailSearch: true }), { fetchImpl: m.fn });
+  const a = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false, retailSearch: true, ...over }), { fetchImpl: m.fn });
   return { app: a, calls: m.calls };
 }
 
+const scrapedUrls = (calls: { path: string; body: any }[]) => calls.filter((c) => c.path === '/v2/scrape').map((c) => c.body.url as string);
+const urlOf = (id: string, term: string) => retailSearchUrl(RETAIL_SEARCH_SITES.find((s) => s.merchantId === id)!, term);
+const never = () => new Promise<never>(() => {});
+
 describe('Búsqueda directa en grandes cadenas', () => {
-  it('"televisor": abre el buscador de cada cadena de electrodomésticos (8), sin búsqueda web, y reconoce "Smart TV"', async () => {
+  it('rápida (por defecto): 6 cadenas que suelen responder a tiempo; Lider y Hites quedan para la ampliada', async () => {
     const { app: a, calls } = app((url) => (url.includes('paris.cl') ? page(url, PARIS_TV_MD) : page(url, '# Sin resultados')));
     const res = await request(a).post('/api/products/search').send({ query: 'televisor' });
     expect(res.status).toBe(200);
     expect(calls.some((c) => c.path === '/v2/search')).toBe(false);
-    const scraped = calls.filter((c) => c.path === '/v2/scrape').map((c) => c.body.url);
-    const expected = retailSitesFor('electrodomesticos').sites.map((s) => retailSearchUrl(s, 'televisor'));
-    expect(new Set(scraped)).toEqual(new Set(expected));
-    expect(scraped).toHaveLength(8);
+    const scraped = scrapedUrls(calls);
+    expect(scraped).toHaveLength(6);
     expect(scraped).toContain('https://www.falabella.com/falabella-cl/search?Ntt=televisor');
-    // Páginas de resultados: sin el formato `product` y con el tiempo propio de las tiendas lentas.
-    const body = calls.find((c) => c.body?.url?.includes('lider.cl'))!.body;
+    expect(scraped).not.toContain(urlOf('lider', 'televisor'));
+    expect(scraped).not.toContain(urlOf('hites', 'televisor'));
+    // Páginas de resultados: sin el formato `product` y con el tiempo de la búsqueda rápida.
+    const body = calls.find((c) => c.body?.url?.includes('paris.cl'))!.body;
     expect(body.formats).toEqual(['markdown']);
-    expect(body.timeout).toBe(60_000);
+    expect(body.timeout).toBe(35_000);
+    const deferred = res.body.sources.filter((s: { deferred?: boolean }) => s.deferred).map((s: { merchantName: string }) => s.merchantName);
+    expect(deferred.sort()).toEqual(['Hites', 'Lider']);
+    expect(res.body.warnings.map((w: { code: string }) => w.code)).toContain('deferred_stores');
+    expect(res.body.incomplete).toBe(false);
     const titles = res.body.products.map((p: { title: string }) => p.title);
     expect(titles).toEqual(expect.arrayContaining([expect.stringMatching(/Smart TV 50/), expect.stringMatching(/QLED Smart TV 40/)]));
     expect(titles).not.toContain('Soporte de pared articulado');
+    // Una página "Sin resultados" no se convierte en un producto.
+    expect(res.body.products.every((p: { merchant: { name: string } }) => p.merchant.name === 'Paris')).toBe(true);
     expect(res.body.products.find((p: { title: string }) => /U8000H/.test(p.title))).toMatchObject({ price: 289990, merchant: { name: 'Paris' } });
   });
 
-  it('una tienda lenta o con error no detiene a las demás y la búsqueda se marca incompleta', async () => {
-    const { app: a } = app((url) => (url.includes('paris.cl') ? page(url, PARIS_TV_MD) : url.includes('lider.cl') ? { status: 408, json: { success: false, error: 'timeout' } } : page(url, '# Sin resultados')));
+  it('ampliada: las 8 cadenas de electrodomésticos, con más tiempo por tienda', async () => {
+    const { app: a, calls } = app((url) => page(url, '# Sin resultados'));
+    const res = await request(a).post('/api/products/search').send({ query: 'televisor', scope: 'extended' });
+    expect(res.status).toBe(200);
+    const scraped = scrapedUrls(calls);
+    expect(new Set(scraped)).toEqual(new Set(retailSitesFor('electrodomesticos').sites.map((s) => retailSearchUrl(s, 'televisor'))));
+    expect(calls.find((c) => c.body?.url?.includes('lider.cl'))!.body.timeout).toBe(65_000);
+    expect(res.body.scope).toBe('extended');
+  });
+
+  it('ampliar después de la rápida: solo se gastan créditos en las tiendas que faltaban', async () => {
+    const { app: a, calls } = app((url) => (url.includes('paris.cl') ? page(url, PARIS_TV_MD) : page(url, '# Sin resultados')));
+    await request(a).post('/api/products/search').send({ query: 'televisor' });
+    const before = scrapedUrls(calls).length;
+    const res = await request(a).post('/api/products/search').send({ query: 'televisor', scope: 'extended' });
+    const extra = scrapedUrls(calls).slice(before);
+    // Paris ya devolvió productos en la rápida: no se vuelve a pedir. Lider y Hites sí.
+    expect(extra).not.toContain(urlOf('paris', 'televisor'));
+    expect(extra).toEqual(expect.arrayContaining([urlOf('lider', 'televisor'), urlOf('hites', 'televisor')]));
+    expect(res.body.products.some((p: { title: string }) => /U8000H/.test(p.title))).toBe(true);
+    expect(res.body.sources.find((s: { merchantName: string }) => s.merchantName === 'Paris').reason).toMatch(/sin costo/);
+  });
+
+  it('límite total: una tienda que no responde no retiene la búsqueda; lo demás se muestra y la tienda queda pendiente', async () => {
+    const { app: a } = app((url) => (url.includes('paris.cl') ? page(url, PARIS_TV_MD) : url.includes('falabella.com') ? never() : page(url, '# Sin resultados')), [], { searchDeadlineMs: 400 });
+    const t0 = Date.now();
     const res = await request(a).post('/api/products/search').send({ query: 'televisor' });
+    expect(Date.now() - t0).toBeLessThan(2_000);
+    expect(res.status).toBe(200);
+    expect(res.body.products.length).toBeGreaterThan(0);
+    expect(res.body.incomplete).toBe(true);
+    expect(res.body.timings.deadlineHit).toBe(true);
+    expect(res.body.sources.find((s: { merchantName: string }) => s.merchantName === 'Falabella')).toMatchObject({ status: 'failed', deferred: true, reason: expect.stringMatching(/búsqueda rápida/) });
+  });
+
+  it('una tienda con error no detiene a las demás y la búsqueda se marca incompleta', async () => {
+    const { app: a } = app((url) => (url.includes('paris.cl') ? page(url, PARIS_TV_MD) : url.includes('lider.cl') ? { status: 408, json: { success: false, error: 'timeout' } } : page(url, '# Sin resultados')));
+    const res = await request(a).post('/api/products/search').send({ query: 'televisor', scope: 'extended' });
     expect(res.status).toBe(200);
     expect(res.body.products.length).toBeGreaterThan(0);
     expect(res.body.incomplete).toBe(true);
     expect(res.body.sources.find((s: { merchantName: string }) => s.merchantName === 'Lider')).toMatchObject({ status: 'failed' });
   });
 
-  it('supermercado/mascotas: Lider directo + búsqueda web como complemento, sin repetir la cadena directa', async () => {
+  it('el registro de rendimiento se llena con lo medido y se puede consultar', async () => {
+    const { app: a } = app((url) => (url.includes('paris.cl') ? page(url, PARIS_TV_MD) : page(url, '# Sin resultados')));
+    await request(a).post('/api/products/search').send({ query: 'televisor' });
+    const res = await request(a).get('/api/stores/performance');
+    const paris = res.body.stores.find((s: { key: string }) => s.key === 'paris');
+    expect(paris).toMatchObject({ samples: 1, ok: 1, errors: 0, timeouts: 0 });
+    expect(paris.latencyMs).toBeGreaterThanOrEqual(0);
+    expect(res.body.stores.find((s: { key: string }) => s.key === 'falabella')).toMatchObject({ empty: 1 });
+  });
+
+  it('el límite de solicitudes de Firecrawl y el corte por el límite total no son fallas de la tienda (no la sacan de la rápida)', async () => {
+    const limited = { status: 429, json: { success: false, error: 'Rate limit exceeded' } };
+    const { app: a, calls } = app((url) => (url.includes('paris.cl') ? page(url, PARIS_TV_MD) : url.includes('falabella.com') ? never() : url.includes('ripley.cl') ? limited : page(url, '# Sin resultados')), [], { searchDeadlineMs: 400 });
+    for (let i = 0; i < 2; i++) await request(a).post('/api/products/search').send({ query: `televisor ${i ? 'led' : ''}`.trim() });
+    const perf = (await request(a).get('/api/stores/performance')).body.stores as { key: string; coolingDown: boolean }[];
+    // Dos cortes seguidos (Falabella) y dos 429 seguidos (Ripley): ninguno queda anotado como falla de la tienda.
+    expect(perf.find((s) => s.key === 'falabella')).toBeUndefined();
+    expect(perf.find((s) => s.key === 'ripley')).toBeUndefined();
+    const before = calls.length;
+    await request(a).post('/api/products/search').send({ query: 'smart tv' });
+    const next = scrapedUrls(calls.slice(before));
+    expect(next.some((u) => u.includes('falabella.com'))).toBe(true);
+    expect(next.some((u) => u.includes('ripley.cl'))).toBe(true);
+  });
+
+  it('si TODAS las tiendas responden "límite de solicitudes", se informa eso (no "no pudimos leer las páginas")', async () => {
+    const { app: a } = app(() => ({ status: 429, json: { success: false, error: 'Rate limit exceeded' } }));
+    const res = await request(a).post('/api/products/search').send({ query: 'televisor' });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('firecrawl_rate_limited');
+    expect(res.body.error.message).toMatch(/demasiadas solicitudes/);
+  });
+
+  it('si Lider responde rápido en una búsqueda ampliada, entra en la siguiente búsqueda rápida', async () => {
+    const { app: a, calls } = app((url) => page(url, '# Sin resultados'));
+    await request(a).post('/api/products/search').send({ query: 'lavadora', scope: 'extended' });
+    const before = scrapedUrls(calls).length;
+    await request(a).post('/api/products/search').send({ query: 'refrigerador' });
+    expect(scrapedUrls(calls).slice(before)).toContain(urlOf('lider', 'refrigerador'));
+  });
+
+  it('supermercado: solo Lider vende la categoría, así que la búsqueda rápida la incluye igual', async () => {
+    const { calls, app: a } = app((url) => page(url, '# Sin resultados'));
+    await request(a).post('/api/products/search').send({ query: 'arroz grado 1' });
+    expect(scrapedUrls(calls)).toContain(urlOf('lider', 'arroz grado 1'));
+  });
+
+  it('mascotas (ampliada): Lider directo + búsqueda web como complemento, sin repetir la cadena directa', async () => {
     const web = [
       { url: 'https://www.lider.cl/browse/mascotas/123', title: 'Mascotas | Lider', description: '' },
       { url: 'https://www.superzoo.cl/perro/alimento/', title: 'Alimento para perro | Superzoo', description: '' },
     ];
     const { app: a, calls } = app((url) => page(url, '# Sin resultados'), web);
-    await request(a).post('/api/products/search').send({ query: 'alimento para perro' });
+    await request(a).post('/api/products/search').send({ query: 'alimento para perro', scope: 'extended' });
     expect(calls.some((c) => c.path === '/v2/search')).toBe(true);
-    const scraped = calls.filter((c) => c.path === '/v2/scrape').map((c) => c.body.url as string);
-    expect(scraped).toContain(retailSearchUrl(RETAIL_SEARCH_SITES.find((s) => s.merchantId === 'lider')!, 'alimento para perro'));
+    const scraped = scrapedUrls(calls);
+    expect(scraped).toContain(urlOf('lider', 'alimento para perro'));
     expect(scraped).not.toContain('https://www.lider.cl/browse/mascotas/123');
     expect(scraped).toContain('https://www.superzoo.cl/perro/alimento/');
+  });
+});
+
+describe('Cancelación', () => {
+  it('si la persona cancela, se cortan las extracciones en curso y no se sigue gastando', async () => {
+    const aborted: string[] = [];
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      return new Promise<Response>((_, reject) =>
+        init?.signal?.addEventListener('abort', () => {
+          aborted.push(body.url);
+          reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+        }),
+      );
+    }) as typeof fetch;
+    const provider = new FirecrawlProvider(new FirecrawlClient({ apiKey: SECRET, timeoutMs: 5_000, maxRetries: 0, fetchImpl }), { searchLimit: 10, scrapeLimit: 5, scrapeConcurrency: 2, useProductFormat: false, retail: { limit: 8, concurrency: 4, timeoutMs: 35_000 } });
+    const ctrl = new AbortController();
+    const started: string[] = [];
+    const p = provider.search({ query: 'televisor' }, { signal: ctrl.signal, emit: { status: () => {}, product: () => {}, planned: (pages) => started.push(...pages.map((x) => x.url)) } });
+    await new Promise((r) => setTimeout(r, 50));
+    ctrl.abort();
+    await expect(p).rejects.toMatchObject({ code: 'aborted' });
+    // Las 4 que estaban en curso se cancelaron y las 2 restantes nunca empezaron.
+    expect(aborted).toHaveLength(4);
+    expect(started).toHaveLength(6);
+  });
+});
+
+describe('Registro de rendimiento (temporal)', () => {
+  it('un error aislado no saca a una tienda; dos seguidos la dejan fuera de la rápida por un rato, y luego vuelve', () => {
+    let now = 0;
+    const st = new StoreStats({ now: () => now, cooldownMs: 600_000, ttlMs: 3_600_000 });
+    const u = 'https://www.paris.cl/search/?q=tv';
+    st.recordPage(u, { ms: 9_000, result: 'error', products: 0 });
+    expect(st.coolingDown(u)).toBe(false);
+    st.recordPage(u, { ms: 35_000, result: 'timeout', products: 0 });
+    expect(st.coolingDown(u)).toBe(true);
+    now += 600_001;
+    expect(st.coolingDown(u)).toBe(false);
+    st.recordPage(u, { ms: 8_000, result: 'ok', products: 6 });
+    expect(st.get('paris')).toMatchObject({ consecutiveFailures: 0, ok: 1, errors: 1, timeouts: 1 });
+  });
+
+  it('los datos caducan: una tienda lenta vuelve a su tiempo de referencia', () => {
+    let now = 0;
+    const st = new StoreStats({ now: () => now, ttlMs: 3_600_000 });
+    const u = 'https://www.lider.cl/search?q=tv';
+    st.recordPage(u, { ms: 65_000, result: 'timeout', products: 0 });
+    expect(st.expectedMs(u, 42_000, 15_000)).toBe(65_000);
+    now += 3_600_001;
+    expect(st.expectedMs(u, 42_000, 15_000)).toBe(42_000);
+  });
+
+  it('registra si la tienda publica datos legibles en sus fichas', () => {
+    const st = new StoreStats();
+    st.recordVerification('https://simple.ripley.cl/tv-123p', false);
+    st.recordVerification('https://simple.ripley.cl/tv-456p', true);
+    expect(st.snapshot().find((x) => x.key === 'ripley')).toMatchObject({ verifyTotal: 2, verifyOk: 1, verifyRate: 0.5 });
   });
 });
 
