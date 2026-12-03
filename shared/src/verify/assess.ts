@@ -64,14 +64,26 @@ const CONFLICT = /^(Uno es reacondicionado|Marcas distintas|Variante distinta|Co
  * ¿La ficha contradice la identidad del producto de la lista? Mismo enlace, pero la tienda pudo
  * redirigir a otra variante o la lista tener otro título. Solo se marca con un dato en conflicto.
  */
+/**
+ * Modelo publicado por la ficha. Algunas tiendas ponen su SKU interno en "model" (Hites: "963487001"):
+ * un código solo numérico no es un modelo del fabricante y no se compara.
+ */
+function pageModelOf(check: Pick<PriceCheckResponse, 'pageModel'>): string | null {
+  const m = check.pageModel?.trim() ?? null;
+  return m && !/^\d+$/.test(m.replace(/[\s-]/g, '')) ? m : null;
+}
+
 export function pageIdentityConflict(listing: Pick<ProductResult, 'title' | 'brand' | 'model'>, check: Pick<PriceCheckResponse, 'pageTitle' | 'pageModel' | 'pageBrand'>): string | null {
   if (!check.pageTitle) return null;
   const a = productIdentity(listing);
-  const b = productIdentity({ title: check.pageTitle, brand: check.pageBrand, model: check.pageModel });
+  const b = productIdentity({ title: check.pageTitle, brand: check.pageBrand, model: pageModelOf(check) });
+  // El código de la lista aparece tal cual en el título de la ficha: es el mismo modelo.
+  const pageText = normalizeText(check.pageTitle).replace(/[^a-z0-9]/g, '');
+  const modelInTitle = Boolean(a.model && a.model.length >= 4 && pageText.includes(a.model));
   const r = sameProduct(a, b);
   if (r.match) return null;
   if (r.reason && CONFLICT.test(r.reason)) return r.reason;
-  if (r.reason === 'Códigos de modelo distintos.' && a.model && b.model && !a.model.includes(b.model) && !b.model.includes(a.model)) {
+  if (r.reason === 'Códigos de modelo distintos.' && !modelInTitle && a.model && b.model && !a.model.includes(b.model) && !b.model.includes(a.model)) {
     return `Modelo distinto: ${a.model.toUpperCase()} en la lista y ${b.model.toUpperCase()} en la ficha.`;
   }
   return null;
@@ -88,7 +100,7 @@ export function assessPriceCheck(listing: ProductResult, check: PriceCheckRespon
   const read = check.status === 'match' || check.status === 'different';
   const conflict = pageIdentityConflict(listing, check);
   const listingIdent = productIdentity(listing);
-  const pageIdent = check.pageTitle ? productIdentity({ title: check.pageTitle, brand: check.pageBrand, model: check.pageModel }) : null;
+  const pageIdent = check.pageTitle ? productIdentity({ title: check.pageTitle, brand: check.pageBrand, model: pageModelOf(check) }) : null;
 
   const card = listing.priceConditions.find((c) => c.requiresStoreCard && c.price !== null);
   const checks: ProductVerification['checks'] = {

@@ -345,5 +345,19 @@ describe('Casos reales del 2026-12-02', () => {
     const items = extractListingItems(md, 'https://super.lider.cl/browse/detergentes/123');
     expect(items.map((i) => i.price)).toEqual([2990, 9290, 5790]);
   });
+
+  it('las tiendas medidas como lentas (Hites) se piden al final: el primer resultado llega antes', async () => {
+    const hites = 'https://www.hites.com/smartphone-samsung-galaxy-a07-963487001.html';
+    const fala = 'https://www.falabella.com/falabella-cl/product/1111111/lavadora-8-kg';
+    const m = mockFetch((path, body) => {
+      if (path === '/v2/search') return { status: 200, json: { success: true, data: { web: [{ url: hites, title: 'Lavadora 8 kg Hites', description: '' }, { url: fala, title: 'Lavadora 8 kg Carga Superior', description: '' }] } } };
+      return scrapeFor(body.url);
+    });
+    const a = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false, scrapeConcurrency: 1 }), { fetchImpl: m.fn });
+    const res = await request(a).post('/api/products/search').send({ query: 'lavadora' });
+    const order = m.calls.filter((c) => c.path === '/v2/scrape').map((c) => new URL(c.body.url).hostname);
+    expect(order[0]).toBe('www.falabella.com');
+    expect(res.body.sources.find((s: { url: string }) => s.url === fala).durationMs).toEqual(expect.any(Number));
+  });
 });
 

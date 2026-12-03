@@ -83,5 +83,19 @@ describe('Revisión de la ficha individual', () => {
     const r = rankProducts([tv], { query: 'tv', budgetMax: null, requiredFeatures: [], preferences: {}, verifications: { tv: v } });
     expect(r[0].excludedReason).toMatch(/no existe/);
   });
+
+  it('caso real Hites (2026-12-02): el SKU interno numérico de la ficha no es otro modelo', () => {
+    const mw = make({ id: 'h', title: 'Microondas Mademsa MM20FBM / 20 Litros / 650W', price: 44_990, merchant: { id: 'hites', name: 'Hites', domain: 'hites.com', isMarketplace: false } });
+    const v = assessPriceCheck(mw, check(44_990, [44_990], { pageTitle: 'Microondas Mademsa MM20FBM / 20 Litros / 650W', pageModel: '963487001' }));
+    expect(v.state).toBe('confirmed');
+    expect(v.checks.model).toBe('ok');
+  });
+
+  it('caso real Falabella (2026-12-02): la lista decía $39.990 y la ficha $79.990', () => {
+    const mw = make({ id: 'f', title: 'Microondas 20 Litros RMM-20-W Blanco', price: 39_990 });
+    const v = assessPriceCheck(mw, check(39_990, [79_990], { pageTitle: 'Microondas Recco 20 Litros RMM-20-W Blanco', pageSeller: 'Falabella' }));
+    expect(v.state).toBe('price_updated');
+    expect(v.pagePrice).toBe(79_990);
+  });
 });
 

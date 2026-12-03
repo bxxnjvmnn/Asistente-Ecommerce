@@ -41,6 +41,13 @@ const ERROR_MESSAGES: Record<string, { status: number; message: string }> = {
  * con concurrencia acotada) → ficha: normalizar · lista: leer cada tarjeta · inicio de sesión: omitir
  * → validar → eliminar duplicados.
  */
+/**
+ * Tiempos medidos en pruebas reales (2026-12-02, Firecrawl, concurrencia 2): sirven de punto de partida
+ * hasta que el servidor mida los suyos. Solo cambian el ORDEN de extracción, nunca qué tiendas se revisan.
+ * hites.com: 28,8 s a 35 s (3 de 5 veces agotó el tiempo); entel.cl: 35 s (tiempo agotado).
+ */
+const MEASURED_LATENCY_MS: Record<string, number> = { 'www.hites.com': 32_000, 'www.entel.cl': 35_000 };
+
 /** Tiempo que se recuerda que un sitio pidió iniciar sesión (no se vuelve a gastar una extracción en él). */
 const LOGIN_WALL_MEMORY_MS = 60 * 60 * 1000;
 
@@ -73,7 +80,7 @@ export class FirecrawlProvider implements ProductSearchProvider {
     const known = [...this.latency.values()];
     const median = known.length ? known.sort((a, b) => a - b)[Math.floor(known.length / 2)] : 0;
     return pages
-      .map((p, i) => ({ p, i, ms: this.latency.get(this.hostOf(p.url)) ?? median }))
+      .map((p, i) => ({ p, i, ms: this.latency.get(this.hostOf(p.url)) ?? MEASURED_LATENCY_MS[this.hostOf(p.url)] ?? median }))
       .sort((a, b) => a.ms - b.ms || a.i - b.i)
       .map((x) => x.p);
   }
