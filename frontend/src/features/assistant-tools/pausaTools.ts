@@ -64,6 +64,8 @@ function searchSummary() {
     storesTotal: s.progress.length,
     stores: s.progress.map((p) => ({ store: p.merchantName, state: p.state, products: p.productCount, reason: p.reason })),
     warnings: s.warnings.map((w) => w.message),
+    /** Revisión automática de las fichas: con status 'running', esperar antes de la recomendación final. */
+    verification: { status: s.autoVerify.status, checked: s.autoVerify.checked, planned: s.autoVerify.planned },
     alternatives: visible(),
     differences: explainDifferences(ranked, Math.min(3, s.visibleCount || 3)),
   };

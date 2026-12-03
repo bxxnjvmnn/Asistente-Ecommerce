@@ -64,7 +64,9 @@ describe('Contrato del agente: 18 herramientas con respuestas controladas', () =
     expect(visited).toContain('/');
 
     expect((await call('filterProducts', { maxPrice: 260000 })).ok).toBe(true);
-    expect((await call('getSearchStatus')).data.totalFound).toBe(4);
+    const status = await call('getSearchStatus');
+    expect(status.data.totalFound).toBe(4);
+    expect(status.data.verification).toEqual({ status: expect.stringMatching(/idle|running|done/), checked: expect.any(Number), planned: expect.any(Number) });
     expect((await call('showMoreOptions')).data.alternatives.length).toBeGreaterThan(3);
 
     const cmp = await call('compareProducts', { productIds: ['l1', 'r1'] });

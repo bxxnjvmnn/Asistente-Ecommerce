@@ -50,7 +50,17 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
   // CORS restringido al frontend configurado.
   app.use(cors({ origin: [config.frontendUrl], methods: ['GET', 'POST'], maxAge: 600 }));
   app.use(express.json({ limit: '16kb' }));
-  app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false }));
+  app.use(
+    '/api',
+    rateLimit({
+      windowMs: 60_000,
+      limit: 120,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      // Mensaje comprensible (antes la interfaz mostraba "No pudimos conectar").
+      message: { error: { code: 'rate_limited', message: 'Hay demasiadas solicitudes seguidas. Espera un minuto e intenta de nuevo.' } },
+    }),
+  );
   app.use('/api', createRouter({ config, search, priceCheck, guides: new GuideRegistry(), demo, firecrawlConfigured: client.configured }));
   app.use(notFound);
   app.use(errorHandler);
