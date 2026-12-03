@@ -1,6 +1,7 @@
 import { formatCLP } from '../format';
 import type { ProductResult } from '../schemas/product';
 import { normalizeText, tokenize } from '../text';
+import type { ProductVerification } from '../verify/assess';
 
 /**
  * Motor determinista de recomendación.
@@ -15,9 +16,10 @@ export interface RankingWeights {
   features: number;
   shipping: number;
   ease: number;
+  availability: number;
 }
 
-export const DEFAULT_WEIGHTS: RankingWeights = { need: 0.35, price: 0.25, features: 0.2, shipping: 0.1, ease: 0.1 };
+export const DEFAULT_WEIGHTS: RankingWeights = { need: 0.35, price: 0.25, features: 0.2, shipping: 0.1, ease: 0.1, availability: 0.05 };
 
 export interface RankingCriteria {
   query: string;
@@ -31,6 +33,8 @@ export interface RankingCriteria {
     cheap?: boolean;
   };
   weights?: Partial<RankingWeights>;
+  /** Resultado de revisar la ficha individual (verificación automática o manual), por id. */
+  verifications?: Record<string, ProductVerification>;
 }
 
 export interface RankedProduct {
@@ -47,6 +51,10 @@ export interface RankedProduct {
   excludedReason: string | null;
   /** Avisos importantes que vienen del texto de la tienda (ej.: producto reacondicionado). */
   notices: string[];
+  /** Precio + despacho, solo cuando la tienda informa ambos; si no, null (nunca se estima). */
+  totalCost: number | null;
+  /** Revisión de la ficha individual, si se hizo. */
+  verification: ProductVerification | null;
   explanation: string;
 }
 
@@ -112,7 +120,7 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
   if (criteria.preferences.cheap) w.price += 0.1;
   if (criteria.preferences.easyToUse || criteria.preferences.physicalButtons || criteria.preferences.largeText) w.ease += 0.1;
   if (criteria.preferences.homeDelivery) w.shipping += 0.05;
-  const total = w.need + w.price + w.features + w.shipping + w.ease;
+  const total = w.need + w.price + w.features + w.shipping + w.ease + w.availability;
 
   const prices = products.map((p) => p.price).filter((v): v is number => v !== null);
   const minP = prices.length ? Math.min(...prices) : 0;
@@ -181,7 +189,18 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
       missingInfo.push('La ficha no describe características de facilidad de uso.');
     }
 
+    // Revisión de la ficha individual: manda sobre lo leído en la lista.
+    const verification = criteria.verifications?.[p.id] ?? null;
+    if (verification?.state === 'other_product' || verification?.state === 'page_missing') excludedReason ??= verification.detail;
+    if (verification?.state === 'out_of_stock') excludedReason ??= 'La ficha de la tienda indica que está agotado.';
+    if (verification && (verification.state === 'confirmed' || verification.state === 'price_updated')) reasons.push('su precio está confirmado en la ficha de la tienda');
     if (p.availability === 'out_of_stock') excludedReason ??= 'La tienda lo muestra sin stock.';
+    const availability = p.availability === 'in_stock' ? 1 : p.availability === 'unknown' ? 0.5 : 0;
+
+    // Precio con condición (tarjeta de la tienda): se informa, pero el presupuesto usa el precio normal.
+    if (p.priceConditions.some((c) => c.requiresStoreCard && c.price !== null)) {
+      missingInfo.push('El precio más bajo exige la tarjeta de la tienda. Comparamos con el precio normal.');
+    }
 
     // Avisos: reacondicionado o usado según el propio título (se avisa, no se oculta).
     const notices: string[] = [];
@@ -191,8 +210,8 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
     if (p.availability === 'unknown') missingInfo.push('Disponibilidad no informada por la tienda.');
 
     const need = needScore(p, criteria.query);
-    const breakdown = { need, price, features, shipping, ease: easeScore };
-    let score = (need * w.need + price * w.price + features * w.features + shipping * w.shipping + easeScore * w.ease) / total;
+    const breakdown = { need, price, features, shipping, ease: easeScore, availability };
+    let score = (need * w.need + price * w.price + features * w.features + shipping * w.shipping + easeScore * w.ease + availability * w.availability) / total;
     if (withinBudget === null && criteria.budgetMax !== null) score *= 0.85;
 
     // Las razones ligadas a lo que la persona pidió van primero.
@@ -209,7 +228,8 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
     // Lo reacondicionado no se presenta como primera opción si la persona no lo pidió.
     if (notices.length && !/reacondicionad|usad/.test(normalizeText(criteria.query))) score *= 0.85;
 
-    return { product: p, score: Math.round(score * 1000) / 1000, breakdown, withinBudget, reasons, missingInfo, excludedReason, notices, explanation };
+    const totalCost = p.price !== null && p.shippingCost !== null ? p.price + p.shippingCost : null;
+    return { product: p, score: Math.round(score * 1000) / 1000, breakdown, withinBudget, reasons, missingInfo, excludedReason, notices, totalCost, verification, explanation };
   });
 
   return ranked.sort((a, b) => {

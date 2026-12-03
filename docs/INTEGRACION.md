@@ -2,22 +2,22 @@
 
 > Para el equipo. Revisado el 2026-12-02. **No se ha hecho ningún merge ni push.**
 
-## 1. Estado de las ramas
+## 1. Estado de las ramas (revisado con `git fetch` el 2026-12-02)
 
 | Rama | Contenido | Observación |
 | --- | --- | --- |
-| `feature/pausa-mvp` (local) | Aplicación completa: buscador con Firecrawl, interfaz, voz del navegador, accesibilidad, guía flotante, Protect, VITRINA+, pruebas y documentación. | Sin publicar en GitHub. |
-| `origin/main` | Commit `99e4651` "Add files via upload": planificación del equipo (`01_PROYECTO.md` … `07_FICHA_Y_PITCH.md`, bases en PDF, README índice). | **No contiene código** ni el módulo de ElevenLabs. |
-| `develop` | **No existe** (ni local ni en GitHub). | El plan del equipo (`06_PLAN_Y_PRUEBAS.md`) la sugiere. |
+| `origin/main` | Commit `99e4651` "Add files via upload": planificación del equipo (`01_PROYECTO.md` … `07_FICHA_Y_PITCH.md`, bases en PDF, README índice). | No contiene código ni el módulo de ElevenLabs. |
+| `develop` (local y en GitHub) | `fb06855`: la aplicación de la primera etapa. | Igual a `feature/pausa-mvp`. **No incluye todavía los documentos de `origin/main`.** |
+| `feature/pausa-mvp` (local y en GitHub) | `fb06855` | Se conserva como respaldo; no se modifica. |
+| `feature/pausa-polish` (solo local) | Segunda etapa de perfeccionamiento, creada desde `develop`. | **Sin push ni merge**: requiere autorización del equipo. |
 
-Comprobación sin modificar nada (`git merge-tree origin/main feature/pausa-mvp`): **un solo conflicto, en `README.md`**. Los 7 documentos y el PDF del equipo entran sin conflicto.
+Comprobación sin modificar nada (`git merge-tree origin/main feature/pausa-polish`): **un solo conflicto, en `README.md`**. Los documentos y el PDF del equipo entran sin conflicto.
 
 Propuesta (requiere autorización del equipo):
 
-1. Crear `develop` desde `origin/main`.
-2. Integrar `feature/pausa-mvp` en `develop` mediante un pull request.
-3. Resolver `README.md` conservando ambos contenidos: el README del proyecto arriba y el índice de documentos del equipo como sección "Planificación del equipo".
-4. El módulo de ElevenLabs entra en su propia rama (`feature/voice`) contra `develop`, usando el contrato de la sección 3.
+1. Publicar `feature/pausa-polish` y abrir un pull request contra `develop`.
+2. Integrar `origin/main` en `develop` resolviendo `README.md` con ambos contenidos: el README del proyecto arriba y el índice de documentos del equipo como sección "Planificación del equipo".
+3. ElevenLabs entra al final en su propia rama (`feature/voice`) contra `develop`, siguiendo [ELEVENLABS.md](ELEVENLABS.md).
 
 ## 2. Diferencias de enfoque que hay que acordar
 
@@ -90,5 +90,5 @@ Instrucciones para el prompt del agente: `ASSISTANT_DATA_RULES` en `shared/src/a
 
 - Probar el agente real de ElevenLabs con estas herramientas (no se ha hecho).
 - Configurar en el agente: retención mínima de conversaciones y audio sin guardar ([SECURITY.md](SECURITY.md#retención-de-datos-de-los-proveedores-revisado-el-2026-12-02)).
-- La clave de ElevenLabs solo en el backend, con un endpoint que entregue un token temporal (como indica `04_ARQUITECTURA.md`).
+- La clave de ElevenLabs solo en el backend, con un endpoint que entregue un token temporal (como indica `04_ARQUITECTURA.md`). Pasos exactos en [ELEVENLABS.md](ELEVENLABS.md).
 - Volver a correr `npm test`, `npm run test:e2e`, `npm run typecheck` y `npm run check:secrets` después de integrar.

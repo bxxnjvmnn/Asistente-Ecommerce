@@ -34,6 +34,13 @@ export const PriceCheckResponseSchema = z.object({
   pagePrices: z.array(z.number().positive()).max(10),
   availability: z.enum(['in_stock', 'out_of_stock', 'unknown']),
   pageTitle: z.string().nullable(),
+  /** Datos de identidad que publica la ficha (para comprobar que es el mismo producto y variante). */
+  pageModel: z.string().nullable().default(null),
+  pageBrand: z.string().nullable().default(null),
+  /** Vendedor que informa la oferta de la ficha (marketplaces); null si no lo publica. */
+  pageSeller: z.string().nullable().default(null),
+  /** false = la tienda respondió que la ficha no existe (página no encontrada). */
+  pageFound: z.boolean().default(true),
   checkedAt: z.string(),
   /** Explicación en lenguaje sencillo, lista para mostrar o leer en voz alta. */
   message: z.string(),

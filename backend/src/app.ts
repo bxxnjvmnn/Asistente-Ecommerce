@@ -24,16 +24,19 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
     fetchImpl: overrides.fetchImpl,
   });
   const demo = new DemoProvider(config.frontendUrl);
+  // Con DEMO_MODE=true no se consume Firecrawl: tampoco hay confirmación de precios.
+  const priceCheck = client.configured && !config.demoMode ? new PriceCheckService(client, config.cacheTtlSeconds) : null;
   const firecrawl = client.configured
     ? new FirecrawlProvider(client, {
         searchLimit: config.searchLimit,
         scrapeLimit: config.scrapeLimit,
         scrapeConcurrency: config.scrapeConcurrency,
         useProductFormat: config.useProductFormat,
+        maxAgeMs: config.firecrawlMaxAgeMs,
+        onStructured: (url, data) => priceCheck?.remember(url, data),
       })
     : null;
   const search = new SearchService({ firecrawl, demo, demoMode: config.demoMode, cacheTtlSeconds: config.cacheTtlSeconds });
-  const priceCheck = client.configured && !config.demoMode ? new PriceCheckService(client, config.cacheTtlSeconds) : null;
 
   const app = express();
   app.disable('x-powered-by');
@@ -47,7 +50,17 @@ export function createApp(config: AppConfig, overrides: AppOverrides = {}): Expr
   // CORS restringido al frontend configurado.
   app.use(cors({ origin: [config.frontendUrl], methods: ['GET', 'POST'], maxAge: 600 }));
   app.use(express.json({ limit: '16kb' }));
-  app.use('/api', rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false }));
+  app.use(
+    '/api',
+    rateLimit({
+      windowMs: 60_000,
+      limit: 120,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      // Mensaje comprensible (antes la interfaz mostraba "No pudimos conectar").
+      message: { error: { code: 'rate_limited', message: 'Hay demasiadas solicitudes seguidas. Espera un minuto e intenta de nuevo.' } },
+    }),
+  );
   app.use('/api', createRouter({ config, search, priceCheck, guides: new GuideRegistry(), demo, firecrawlConfigured: client.configured }));
   app.use(notFound);
   app.use(errorHandler);

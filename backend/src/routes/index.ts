@@ -53,6 +53,7 @@ export function createRouter(deps: RouteDeps): Router {
         scrapeLimit: deps.config.scrapeLimit,
         scrapeConcurrency: deps.config.scrapeConcurrency,
         cacheTtlSeconds: deps.config.cacheTtlSeconds,
+        autoVerifyTop: deps.priceCheck ? deps.config.autoVerifyTop : 0,
       },
       time: new Date().toISOString(),
     };

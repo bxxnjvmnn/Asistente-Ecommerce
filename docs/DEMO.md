@@ -16,9 +16,33 @@ npm run dev
 5. Zoom del navegador al 100 %. Cerrar otras pestañas y notificaciones.
 6. Tener a mano este documento y el plan de respaldo.
 
-> En la demostración se usa el **modo demostración** aunque haya API Key: es predecible y no depende de la red ni de los créditos. Si el equipo quiere mostrar una búsqueda real, hacerlo al final como extra (ver "Búsqueda real opcional").
+Hay **dos recorridos completos**. Los dos cubren búsqueda, comparación, recomendación y asistencia durante la compra:
 
-## Guion
+| | Recorrido A — Productos reales | Recorrido B — Respaldo ficticio |
+| --- | --- | --- |
+| Fuente | Firecrawl, tiendas chilenas reales | Catálogo ficticio, sin Firecrawl |
+| Identificación | Sin franja de demostración; cada tarjeta enlaza a la tienda real | Franja **"Modo demostración: productos y precios ficticios"** y "Producto ficticio de demostración" en cada tarjeta |
+| Requiere | Internet, API Key y créditos (≈10 por búsqueda nueva) | Nada externo (solo el dictado de Chrome usa internet) |
+| Duración | 5–6 min (las búsquedas tardan 30–60 s) | 4–5 min |
+| Compra | Hasta antes de iniciar sesión o pagar en la tienda real. **Nunca se paga** | Completa en VITRINA+, la tienda de práctica |
+
+**Cómo elegir:**
+
+1. 30 minutos antes de presentar, ensayar A con la misma consulta.
+2. Si responde bien, presentar A y tener B listo.
+3. Si algo falla durante A, cambiar a B con el selector **"Demostración"**, sin reiniciar.
+
+Preparación para A, además de lo anterior:
+
+- en `backend/.env`, `DEMO_MODE=false`, y reiniciar `npm run dev`;
+- comprobar `"firecrawlConfigured":true` en <http://127.0.0.1:3001/api/health>;
+- en Inicio, el selector de fuente en **"Tiendas reales"**.
+
+---
+
+# Recorrido B — Respaldo con catálogo ficticio
+
+## Guion B
 
 ### 1. El problema (30 s)
 
@@ -101,15 +125,63 @@ Coincide con el recorrido de aceptación de `01_PROYECTO.md` (datos ficticios):
 3. Decir **"Compáralas"** → PAUSA explica las diferencias en lenguaje sencillo y abre el comparador.
 4. Comprar con ayuda el de 55" → en VITRINA+: agregar al carro, despacho a domicilio → **Total $184.980**.
 
-## Búsqueda real opcional
+---
 
-Solo si hay API Key y créditos, y después de probarla antes de la presentación:
+# Recorrido A — Productos reales con Firecrawl
 
-1. En `backend/.env`: `FIRECRAWL_API_KEY=…` y `DEMO_MODE=false`. Reiniciar `npm run dev`.
-2. Buscar algo concreto, por ejemplo **"hervidor eléctrico hasta 30 lucas"**. Una búsqueda nueva tarda entre 10 y 50 segundos.
-3. Explicar que los resultados llegan de a poco, con el estado real de cada tienda ("Sodimac: 6 productos · Hites: revisando…"), que cada uno enlaza a la tienda real y que los datos que la tienda no informa se muestran como tales.
-4. En "Comprar con ayuda", presionar **"Confirmar precio en la ficha de la tienda"** (1 crédito): PAUSA compara el precio de la lista con el de la ficha. En las pruebas, una lista de Lider estaba desactualizada y la confirmación lo detectó.
-5. **No usar vestuario** en la demostración: con Firecrawl real no da resultados útiles.
-6. Cada búsqueda consume ≈7 créditos; repetir la misma consulta dentro de 10 minutos sale de la caché.
+Usa **los mismos pasos 1, 2, 6 y 7 del Guion B** (problema, adaptación, Comprar seguro y cierre). Cambian la búsqueda, la comparación y la compra.
 
-La integración real se probó el 2026-12-02 con 8 consultas (televisores, celulares, microondas, detergente, hervidor, lavadora) y una verificación de 18 fichas (ver [FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Aun así depende de la red, de los créditos y de las páginas de las tiendas ese día: probar la misma consulta 10–30 minutos antes de presentar y mantener el modo demostración como guion principal.
+### A1. Buscar en tiendas reales (90 s)
+
+1. Comprobar que el selector diga **"Tiendas reales"** y que **no** aparezca la franja de demostración.
+2. Escribir o decir **"Necesito un microondas fácil de usar"**. Cuando PAUSA pregunte el presupuesto: **"Hasta 100 lucas"**.
+   - Consulta probada el 2026-12-02: 30 productos de Ripley, Falabella, Sodimac, Easy y Hites.
+   - Alternativa: "lavadora fácil de usar hasta 300 mil".
+   - **No usar vestuario**: no da resultados útiles.
+3. Mientras busca, mostrar el estado real por tienda ("Sodimac: 6 productos · Hites: revisando…") y los segundos de cada una. Los primeros productos llegan antes de que terminen todas.
+4. Mostrar la **verificación automática**: "Revisando la ficha de las mejores opciones en cada tienda…". Se puede usar la página mientras tanto.
+
+### A2. Recomendación (60 s)
+
+1. PAUSA dice "Antes de recomendarte, estoy revisando en la ficha…" y luego da **como máximo 3** alternativas, con la explicación en frases sencillas.
+2. Señalar en las tarjetas el estado escrito de cada una:
+   - "Precio confirmado en la ficha";
+   - "Precio actualizado desde la ficha";
+   - "Pendiente de confirmación".
+
+   Lo agotado, inexistente o distinto queda fuera. En las pruebas reales, un microondas de Falabella decía $39.990 en la lista y $79.990 en la ficha: PAUSA usó el de la ficha y lo explicó.
+3. Señalar "No informado por la tienda" donde falte despacho o disponibilidad, y que el costo total solo aparece cuando se conocen precio y despacho.
+
+### A3. Comparar (60 s)
+
+1. **"Ver detalles"** en una alternativa → **"El mismo producto en otras tiendas"**. El caso Mademsa MM20FBM apareció en Ripley, Easy y Hites; puede variar.
+2. Escribir **"compáralas"** o usar **"Comparar"** en 2–3 tarjetas → página Comparaciones.
+3. (Opcional) **Modo exploración**: filtros "Solo con precio confirmado" y orden "Menor total con despacho (si se conoce)".
+
+### A4. Comprar con ayuda en la tienda real (90 s)
+
+1. **"Comprar con ayuda de PAUSA"** en la alternativa elegida.
+2. Mostrar:
+   - "Antes de abrir la tienda", con el dominio oficial que debe verse en la barra de direcciones;
+   - **"Qué revisé en la ficha"**, con los 8 datos.
+3. **"Activar mi asistente"** → ventana flotante "PAUSA Guía".
+4. **"Abrir [tienda]"** → la ficha real se abre en otra pestaña; la guía queda encima.
+5. Avanzar con la guía:
+   - "Revisa el producto" → comparar nombre y precio con la ficha → marcar las confirmaciones → **"Ya lo hice"**;
+   - "Agrega el producto al carrito": la guía muestra los nombres posibles del botón y avisa cuando no están verificados en esa tienda ("Instrucción general"). **Agregar al carro es opcional**; no es necesario.
+6. **Detenerse antes de iniciar sesión o pagar.** Mostrar **"Me aparece otra cosa" → "Me pide iniciar sesión"**: el micrófono se apaga y aparece la advertencia sobre contraseñas.
+7. Decir: "En la tienda real, PAUSA no ve la página ni la controla: acompaña y la persona decide. No vamos a pagar en esta demostración."
+8. Cerrar la guía con **"Terminar"** y vaciar el carro de la tienda si se agregó algo.
+
+### Si algo falla en A
+
+| Falla | Hacer |
+| --- | --- |
+| La búsqueda tarda más de 60 s o una tienda falla | Mostrar que PAUSA conserva lo obtenido y avisa "búsqueda incompleta". Si no hay resultados, pasar a B |
+| "Se agotaron los créditos" o error del servicio | Botón para usar el modo demostración, o selector **"Demostración"** → seguir con B desde el paso 3 |
+| La tienda pide iniciar sesión para ver la ficha | Es esperable: PAUSA lo informa. Elegir otra alternativa |
+| Ninguna alternativa queda confirmada | Explicar "Pendiente de confirmación": PAUSA no adivina y pide confirmar en la tienda |
+
+La integración real se probó el 2026-12-02 con 14 consultas en total y la verificación de fichas (ver [FIRECRAWL.md](FIRECRAWL.md#65-flujo-completo-con-verificación-automática-segunda-etapa-2026-12-02)). Depende de la red, de los créditos y de las tiendas ese día. Por eso B queda siempre listo.
+
+Créditos: cada búsqueda nueva consume ≈7 créditos, más hasta 3 de la verificación automática. Repetir la misma consulta dentro de 10 minutos sale de la caché y no consume créditos: ensayar 10–30 minutos antes deja la consulta lista y rápida.

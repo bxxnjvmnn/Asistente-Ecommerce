@@ -1,6 +1,10 @@
 # FIRECRAWL — Búsqueda real multicomercio
 
-> **Estado (2026-12-02):** probado contra **Firecrawl real** con 8 consultas de 6 categorías (televisores, celulares, vestuario, electrodomésticos, aseo y la lavadora del guion) y una **verificación de 18 fichas de producto**: 14 abiertas una por una y comparadas a mano, y 6 confirmadas en vivo con la nueva función "Confirmar precio en la ficha". Resultados, errores encontrados y límites en la sección 6. Las pruebas automáticas usan respuestas simuladas.
+> **Estado (2026-12-02):** probado contra **Firecrawl real** en dos etapas.
+> - Primera etapa: 8 consultas de 6 categorías y una **verificación de 18 fichas de producto** (14 comparadas a mano, 6 confirmadas en vivo).
+> - Segunda etapa: 6 consultas con el **flujo completo** (búsqueda → ranking → verificación automática de las 3 primeras), con tiempos medidos por tienda (sección 6.5).
+>
+> Las pruebas automáticas usan respuestas simuladas.
 
 ## 1. Configuración
 
@@ -27,6 +31,8 @@ DEMO_MODE=false
 | `FIRECRAWL_MAX_RETRIES` | 1 | Reintentos ante 429 o falla de red. Un tiempo agotado se reintenta en la búsqueda, **no** en las extracciones |
 | `FIRECRAWL_PRODUCT_FORMAT` | `true` | Pide el formato estructurado `product` además de `markdown` |
 | `SEARCH_RATE_LIMIT_PER_MINUTE` | 12 | Búsquedas reales por minuto por IP (las de demostración no cuentan) |
+| `FIRECRAWL_MAX_AGE_MS` | 600000 (10 min) | Antigüedad máxima aceptada de la copia que Firecrawl guarda de una página de lista. **Sin este valor Firecrawl usa 2 días** ([documentación](https://docs.firecrawl.dev/features/fast-scraping)). La confirmación de fichas siempre pide una copia nueva (`maxAge: 0`) |
+| `AUTO_VERIFY_TOP` | 3 (0–5) | Cuántas recomendaciones se confirman automáticamente en su ficha. 0 la desactiva |
 
 ## 2. Flujo de una búsqueda
 
@@ -80,8 +86,31 @@ La verificación manual mostró que **el precio de una lista puede estar desactu
 - `POST /api/products/verify-price { url, expectedPrice }` → `match` | `different` | `not_verifiable` | `unavailable`, con los precios de la ficha, la disponibilidad y una explicación en lenguaje sencillo.
 - Lee **solo los datos estructurados schema.org (JSON-LD)** que publica la propia ficha (`structuredData.ts`). Si la ficha publica varios precios (normal, oferta, con tarjeta), se confirma si el precio mostrado está entre ellos; con varios y ninguno coincide, **no se adivina** cuál aplica. Sin datos estructurados: `not_verifiable` ("revisa el precio en la página antes de pagar").
 - **No es un proxy**: solo `https`, solo comercios del registro (`merchants.ts`), solo rutas de ficha de producto; nunca devuelve el HTML al navegador; límite propio por IP; caché de 10 minutos. En modo demostración responde 409 (no hay ficha real).
-- Costo: 1 crédito por ficha nueva. Solo se ejecuta cuando la persona lo pide.
+- Costo: 1 crédito por ficha nueva. Si la ficha ya se extrajo durante la búsqueda, sus datos estructurados quedan en la misma caché y confirmarla cuesta 0 créditos.
+- Siempre pide a Firecrawl una copia nueva de la ficha (`maxAge: 0`): una copia guardada podría tener un precio antiguo.
+- Si la tienda responde que la ficha no existe (404/410 o un texto como "página no encontrada"), el resultado lleva `pageFound: false`.
 - Si la ficha publica un único precio distinto, ese pasa a ser el precio del producto en la sesión y se registra en `priceHistory`.
+
+### 2.2 Verificación automática de las tres primeras recomendaciones
+
+Con Firecrawl configurado, apenas hay resultados el navegador confirma en su ficha las **3 primeras recomendaciones** (`AUTO_VERIFY_TOP`):
+
+- 2 a la vez, como máximo 5 fichas por búsqueda; una búsqueda nueva cancela la verificación anterior.
+- No bloquea: los resultados se ven y se pueden usar mientras tanto.
+- El asistente sí espera antes de dar su recomendación final ("Antes de recomendarte, estoy revisando en la ficha…").
+
+`shared/src/verify/assess.ts` compara la ficha con lo que PAUSA leyó en la lista. Revisa ocho datos: nombre, modelo, variante, precio normal, precio con condición, disponibilidad, vendedor y enlace.
+
+| Estado | Cuándo | Efecto |
+| --- | --- | --- |
+| Precio confirmado en la ficha | La ficha publica el mismo precio | Suma a la recomendación ("su precio está confirmado") |
+| Precio actualizado desde la ficha | La ficha publica un único precio distinto | Se usa el precio de la ficha y se reordena |
+| Agotado según la ficha | La ficha dice agotado | Se excluye de las recomendaciones |
+| La ficha muestra otro producto | Marca, variante, color, reacondicionado o código de modelo en conflicto | Se excluye |
+| La ficha ya no existe | La tienda responde que no existe | Se excluye |
+| Pendiente de confirmación | La ficha no publica datos legibles, no respondió o publica varios precios sin poder elegir | Se muestra igual, con el aviso escrito |
+
+Un código de modelo **solo numérico** en la ficha (Hites publica su SKU interno, por ejemplo "963487001") no se compara como modelo: generaba un falso "otro producto".
 
 ### Normalización: qué se acepta y qué no
 
@@ -99,12 +128,13 @@ Según la tarifa publicada por Firecrawl al momento de escribir esto (verificar 
 - Search: ~2 créditos por cada 10 resultados.
 - Scrape: ~1 crédito por página (el formato `product` podría tener costo adicional según el plan).
 
-Una búsqueda nueva en PAUSA usa como máximo: **1 Search (10 resultados) + 5 Scrapes ≈ 7 créditos**. Confirmar un precio en la ficha: 1 crédito (solo cuando la persona lo pide). Una búsqueda repetida dentro de 10 minutos sale de la caché y no consume créditos.
+Una búsqueda nueva en PAUSA usa como máximo: **1 Search (10 resultados) + 5 Scrapes ≈ 7 créditos**. La verificación automática suma hasta **3 créditos** (5 como máximo si alguna de las 3 primeras queda excluida y entra otra), y 0 si la ficha ya se leyó en la búsqueda. Confirmar a mano: 1 crédito por ficha nueva. Una búsqueda repetida dentro de 10 minutos sale de la caché y no consume créditos.
 
 Controles:
 
 - No se busca mientras la persona escribe: solo al enviar.
-- Una búsqueda nueva cancela la anterior (`AbortController` en el navegador; el backend detecta la conexión cerrada y deja de extraer páginas).
+- Una búsqueda nueva cancela la anterior (`AbortController` en el navegador; el backend detecta la conexión cerrada y deja de extraer páginas). También cancela las verificaciones automáticas pendientes.
+- Las páginas se extraen **por orden de velocidad**: cada tienda guarda un promedio móvil de su tiempo de respuesta y las lentas (Hites, Entel: 30–35 s medidos) van al final, para que los primeros productos lleguen antes.
 - Las búsquedas incompletas (alguna tienda falló) no se guardan en caché, para no repetir un resultado parcial.
 - Filtrar y reordenar en Exploración ocurre en el navegador, sin volver a consultar Firecrawl.
 - Límite por IP: 12 búsquedas reales por minuto (configurable).
@@ -209,8 +239,38 @@ Resumen:
 
 1. Vestuario: buscar una forma de llegar a listas de grandes tiendas (Falabella, Paris, Ripley) para ropa; hoy no hay resultados útiles.
 2. Probar los precios con condición en una sesión manual con navegador (qué exige exactamente cada tienda).
-3. Revisar precios muy bajos de supermercado (por ejemplo, "Omo doypack 400 ml — $1.000" en Lider) contra su ficha.
+3. ~~Revisar precios muy bajos de supermercado ("Omo doypack 400 ml — $1.000" en Lider)~~. Revisado en 6.5: la ficha ya no existía y "$1.000" venía probablemente de un filtro de rango de precios de la lista. Se descartan ahora las líneas "hasta $", "más de $", "entre $" y los rangos "$X - $Y".
 4. La cancelación en el backend sigue sin prueba automática.
+
+### 6.5 Flujo completo con verificación automática (segunda etapa, 2026-12-02)
+
+```bash
+npm run flow:firecrawl -w backend -- salida.json "consulta 1" "consulta 2"
+```
+
+El script hace la búsqueda real, ordena con el mismo ranking de la interfaz, verifica las 3 primeras recomendaciones (hasta 5) y guarda en JSON los tiempos de cada etapa y de cada tienda. Datos de una ejecución; los tiempos varían por hora y por la caché de Firecrawl.
+
+| Consulta | Productos | Primer producto | Total búsqueda | Verificación | Resultado de la verificación |
+| --- | --- | --- | --- | --- | --- |
+| televisor 50 pulgadas hasta 350 mil | 11 | 6,0 s | 36,4 s | 35,0 s (3 fichas) | 2 Falabella confirmados (KUMARA $249.860); 1 pendiente (la ficha no respondió) |
+| celular samsung galaxy a hasta 250 mil | 17 | 45,3 s | 60,1 s | 35,0 s (3) | 3 pendientes: Ripley no publica datos estructurados; Paris no respondió |
+| microondas hasta 100 mil | 30 | 10,2 s | 51,5 s | 53,4 s (5) | Easy y Hites confirmados; **Falabella: lista $39.990, ficha $79.990 → precio actualizado** |
+| detergente líquido | 23 | 8,1 s | 32,5 s | 38,8 s (5) | **3 fichas de Lider ya no existían** (excluidas); Paris confirmado; 1 tienda fuera del registro queda pendiente |
+| zapatillas de hombre talla 42 | 22 | 11,5 s | 62,5 s | 13,1 s (3) | Paris confirmado; 2 de una tienda fuera del registro (16hrs.cl) quedan pendientes |
+| lavadora fácil de usar hasta 300 mil | 30 | 10,1 s | 57,4 s | 25,1 s (3) | Mabe LMA5920WDGCL0 confirmado en Sodimac y Falabella ($149.990); abc pendiente (sin datos estructurados) |
+
+Tiempos por tienda observados (extracción de una página de lista): Lider 5–10 s, Ripley 10–11 s, Falabella 11–19 s, Sodimac 10–21 s, Paris 15–21 s, Easy 14–26 s, abc 31 s, Hites 31–35 s (3 de 4 veces agotó el tiempo), Entel 35 s (agotó el tiempo). La llamada a Search tardó 0,3–0,6 s.
+
+Hallazgos y correcciones:
+
+- **Copias de 2 días.** Firecrawl entrega por defecto una copia guardada de hasta 2 días. Con eso, una lista podía mostrar precios viejos. Ahora las listas aceptan copias de hasta 10 minutos y las fichas que se confirman siempre se piden nuevas.
+- **Fichas inexistentes (Lider).** Las listas de Lider enlazaban fichas que respondían "no existe". Antes quedaban "pendientes"; ahora se excluyen con el estado "La ficha ya no existe".
+- **Falso "otro producto" (Hites).** El SKU numérico de Hites se comparaba como modelo. Corregido, con una prueba que usa el caso real.
+- **Precio de lista desactualizado (Falabella).** Microondas Recco: $39.990 en la lista y $79.990 en la ficha. PAUSA usa el precio de la ficha y lo explica.
+- **Sin datos estructurados:** Ripley (celulares) y abc no publican JSON-LD en la ficha. Quedan "Pendiente de confirmación"; PAUSA no adivina el precio.
+- **Tiendas fuera del registro** (16hrs.cl, pypveryclean.cl): pueden aparecer en resultados, pero no se confirman en su ficha (la verificación solo acepta comercios del registro).
+- **Paris y Ripley (televisores):** algunas listas no se pudieron leer ("No se pudieron leer datos de producto válidos"). Limitación abierta.
+- Mercado Libre sigue pidiendo iniciar sesión; se informa y se omite.
 
 ## 7. Uso responsable
 

@@ -61,3 +61,14 @@ describe('CORS restringido', () => {
     expect(ok.headers['access-control-allow-origin']).toBe('http://localhost:5173');
   });
 });
+
+describe('Límite general de solicitudes', () => {
+  it('responde 429 con un mensaje comprensible en JSON (no "No pudimos conectar")', async () => {
+    const app = createApp(testConfig());
+    let res = await request(app).get('/api/health');
+    for (let i = 0; i < 120 && res.status !== 429; i++) res = await request(app).get('/api/health');
+    expect(res.status).toBe(429);
+    expect(res.body.error.code).toBe('rate_limited');
+    expect(res.body.error.message).toMatch(/Espera un minuto/);
+  });
+});

@@ -8,7 +8,8 @@
   },
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "agent:tools": "tsx scripts/agent-tools.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

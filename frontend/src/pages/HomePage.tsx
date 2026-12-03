@@ -1,5 +1,5 @@
-import { CATEGORIES, formatCLP } from '@pausa/shared';
-import { ArrowRight, Loader2, Search, Settings2, Square, Telescope } from 'lucide-react';
+import { BRAND, CATEGORIES, formatCLP } from '@pausa/shared';
+import { ArrowRight, BadgeCheck, Loader2, LockKeyhole, Search, Settings2, Square, Store, Telescope } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { LogoMark } from '../components/Logo';
@@ -12,6 +12,8 @@ import { MicButton, RepeatButton, VoiceStatus } from '../features/voice/VoiceCon
 import { PROFILES, usePreferences } from '../store/preferences';
 import { useSearch, type StoreProgress } from '../store/search';
 import { StoreProgressList } from '../features/search/StoreProgressList';
+import { SourceSwitch } from '../features/search/SourceSwitch';
+import { AutoVerifyStatus } from '../features/verification/AutoVerifyStatus';
 import { announce } from '../features/voice/speech';
 
 export const EXAMPLES = [
@@ -29,7 +31,7 @@ function ProfilePicker() {
   return (
     <section aria-labelledby="perfil-titulo" className="card p-5 sm:p-6">
       <h2 id="perfil-titulo" className="text-xl font-bold text-petrol">
-        ¿Cómo prefieres utilizar PAUSA?
+        ¿Cómo prefieres utilizar {BRAND.name}?
       </h2>
       <p className="text-slate-700">Elige una o varias opciones. Puedes cambiarlas cuando quieras.</p>
       <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -63,14 +65,14 @@ function Conversation() {
   }, [messages.length]);
   if (!messages.length) return null;
   return (
-    <section aria-label="Conversación con PAUSA" className="card p-4 sm:p-6">
+    <section aria-label={`Conversación con ${BRAND.name}`} className="card p-4 sm:p-6">
       <div role="log" aria-live="off" className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
         {messages.map((m) => (
           <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} gap-2`}>
             {m.role === 'pausa' && <LogoMark className="mt-1 h-8 w-8 shrink-0" />}
             <div className={`max-w-[85%] rounded-3xl px-4 py-3 ${m.role === 'user' ? 'bg-petrol text-white' : 'bg-cloud text-ink'}`}>
               <p>
-                <span className="sr-only">{m.role === 'user' ? 'Tú dijiste: ' : 'PAUSA: '}</span>
+                <span className="sr-only">{m.role === 'user' ? 'Tú dijiste: ' : `${BRAND.name}: `}</span>
                 {m.text}
               </p>
               {m.risk && (
@@ -107,7 +109,7 @@ function progressSummary(progress: StoreProgress[], found: number): string {
 }
 
 function SearchStatusBox() {
-  const { status, statusMessage, error, cancel, run, criteria, warnings, incomplete, cached, fetchedAt, progress, products, mode } = useSearch();
+  const { status, statusMessage, error, cancel, run, criteria, warnings, incomplete, cached, fetchedAt, progress, products, mode, timings } = useSearch();
   const firstFound = useRef(false);
   // Aviso hablado (solo si la persona activó la lectura en voz alta): primeros resultados.
   useEffect(() => {
@@ -152,6 +154,7 @@ function SearchStatusBox() {
   if (status === 'done')
     return (
       <div className="space-y-2">
+        <AutoVerifyStatus />
         {incomplete && <p className="rounded-2xl bg-warn/10 p-3 text-warn-ink">Algunas tiendas no pudieron revisarse. La búsqueda puede estar incompleta.</p>}
         {warnings
           .filter((w) => w.code !== 'demo_mode' && w.code !== 'incomplete')
@@ -169,8 +172,9 @@ function SearchStatusBox() {
         )}
         {fetchedAt && (
           <p className="text-sm text-slate-600">
-            Resultados consultados el {new Date(fetchedAt).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}
+            Resultados consultados el {new Date(fetchedAt).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }).replace(/\.$/, '')}
             {cached ? ' (guardados hace poco: no se volvió a consultar a las tiendas)' : ''}. Precios y disponibilidad pueden cambiar.
+            {timings && timings.firstProductMs !== null && ` Primer resultado en ${Math.round(timings.firstProductMs / 1000)} s; búsqueda completa en ${Math.round(timings.totalMs / 1000)} s.`}
           </p>
         )}
       </div>
@@ -258,13 +262,14 @@ export function HomePage() {
 
   return (
     <div className="space-y-8">
-      <section aria-labelledby="hero-titulo" className={`${started ? '' : 'py-4 sm:py-10'} space-y-6 text-center`}>
+      <section aria-labelledby="hero-titulo" className={`${started ? '' : 'pt-2 sm:pt-8'} space-y-5 text-center`}>
         {!started && (
           <>
-            <h1 id="hero-titulo" className="text-4xl font-extrabold tracking-tight text-petrol sm:text-5xl">
+            <p className="inline-flex items-center gap-2 rounded-full bg-teal-light/25 px-3 py-1 text-sm font-semibold text-petrol">Modo asistido · una pregunta a la vez</p>
+            <h1 id="hero-titulo" className="text-4xl font-extrabold tracking-tight text-petrol sm:text-6xl">
               ¿Qué necesitas comprar hoy?
             </h1>
-            <p className="mx-auto max-w-2xl text-xl text-slate-700">Buscaremos por ti en diferentes tiendas y te ayudaremos a elegir.</p>
+            <p className="mx-auto max-w-2xl text-lg text-slate-700 sm:text-xl">Cuéntame con tus palabras. Busco en varias tiendas, reviso los precios en la ficha de cada una y te muestro hasta tres opciones, explicadas con calma.</p>
           </>
         )}
         {started && (
@@ -302,12 +307,33 @@ export function HomePage() {
         <div className="mx-auto max-w-3xl text-left">
           <VoiceStatus showTranscript={prefs.transcripts} />
         </div>
+        <SourceSwitch />
         {!started && prefs.voiceSearch && (
-          <p className="text-sm text-slate-600">
-            El micrófono se activa solo cuando lo presionas. El reconocimiento de voz usa servicios del navegador y puede necesitar internet. Funciona mejor en Google Chrome.
+          <p className="mx-auto max-w-2xl text-sm text-slate-600">
+            El micrófono se activa solo cuando lo presionas, después de explicarte cómo funciona. También puedes escribir: todo funciona igual.
           </p>
         )}
       </section>
+
+      {!started && (
+        <ul aria-label={`Cómo te ayuda ${BRAND.name}`} className="mx-auto grid max-w-5xl gap-3 sm:grid-cols-3">
+          {[
+            { icon: Store, title: 'Varias tiendas, una conversación', text: 'Comparo comercios chilenos y te digo qué dato falta.' },
+            { icon: BadgeCheck, title: 'Precios revisados en la ficha', text: 'Antes de recomendar, confirmo precio y stock cuando la tienda lo publica.' },
+            { icon: LockKeyhole, title: 'Sin cuentas ni datos bancarios', text: 'Nunca te pido claves, tarjetas ni códigos. Compras en la tienda original.' },
+          ].map(({ icon: Icon, title, text }) => (
+            <li key={title} className="card flex items-start gap-3 p-4">
+              <span className="rounded-2xl bg-teal-light/25 p-2.5 text-teal-dark">
+                <Icon aria-hidden className="h-6 w-6" />
+              </span>
+              <span>
+                <span className="block font-bold text-ink">{title}</span>
+                <span className="block text-slate-700">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {!started && (
         <>
@@ -331,7 +357,7 @@ export function HomePage() {
               Categorías
             </h2>
             <p className="text-slate-700">Accesos rápidos. También puedes buscar cualquier otro producto.</p>
-            <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <ul className="mt-3 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
               {CATEGORIES.filter((c) => c.sampleQuery).map((c) => (
                 <li key={c.id}>
                   <button type="button" className="card tap flex w-full items-center gap-3 p-4 text-left font-semibold text-petrol hover:border-teal-dark" onClick={() => submit(c.sampleQuery)}>

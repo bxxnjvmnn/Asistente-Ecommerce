@@ -42,7 +42,7 @@ test.describe('Accesibilidad', () => {
       await expect(page.getByRole('dialog')).toBeVisible();
       await axe(page, `diálogo comprar con ayuda (${variant})`);
       await page.keyboard.press('Escape');
-      for (const path of ['/explorar', '/comparar', '/comprar-seguro', '/accesibilidad', '/guia', '/vitrina/carro', '/vitrina/p/demo-001']) {
+      for (const path of ['/explorar', '/comparar', '/comprar-seguro', '/accesibilidad', '/privacidad', '/guia', '/vitrina/carro', '/vitrina/p/demo-001']) {
         await page.goto(path);
         await expect(page.locator('h1').first()).toBeVisible();
         await axe(page, `${path} (${variant})`);
@@ -108,4 +108,49 @@ test.describe('Accesibilidad', () => {
     // Hay una región para lectores de pantalla con los anuncios.
     await expect(page.locator('[aria-live="polite"]').first()).toBeAttached();
   });
+
+  test('consentimiento de voz: accesible, con alternativa escrita y foco que vuelve al micrófono', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('pausa-preferences', JSON.stringify({ state: { profileChosen: true }, version: 0 }));
+      class FakeRec { start() {} stop() {} abort() {} }
+      Object.defineProperty(window, 'webkitSpeechRecognition', { value: FakeRec, configurable: true });
+    });
+    await page.goto('/');
+    const mic = page.getByRole('button', { name: 'Buscar por voz' });
+    await mic.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Antes de usar el micrófono' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Prefiero escribir/ })).toBeVisible();
+    await axe(page, 'consentimiento de voz');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(mic).toBeFocused();
+  });
+
+  test('reducir movimiento: preferencia del sistema y de PAUSA anulan animaciones y transiciones', async ({ page }) => {
+    // Elemento con transición propia (botones de PAUSA): sin preferencia dura más de 0 s.
+    const dur = () => page.evaluate(() => getComputedStyle(document.querySelector('.btn-primary, .btn-secondary')!).transitionDuration);
+    await page.goto('/accesibilidad');
+    await page.locator('.btn-primary, .btn-secondary').first().waitFor();
+    expect(parseFloat(await dur())).toBeGreaterThan(0.01);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(parseFloat(await dur())).toBeLessThan(0.01);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/accesibilidad');
+    await page.getByRole('switch', { name: /Reducir animaciones/ }).click();
+    await expect(page.locator('html')).toHaveClass(/a11y-reduce-motion/);
+    expect(parseFloat(await dur())).toBeLessThan(0.01);
+  });
+
+  test('resultados y verificación se anuncian en regiones vivas, con texto (no solo color)', async ({ page }) => {
+    await searchDemo(page);
+    const card = page.locator('article').first();
+    // Estado de la ficha siempre escrito en la tarjeta.
+    await expect(card.getByText(/Producto ficticio de demostración|Precio confirmado|Pendiente de confirmación|Precio leído/)).toBeVisible();
+    // La conversación es un registro accesible y hay una región de estado para lectores de pantalla.
+    await expect(page.getByRole('log')).toBeVisible();
+    expect(await page.locator('[aria-live="polite"]').count()).toBeGreaterThan(0);
+  });
 });
+

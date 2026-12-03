@@ -77,15 +77,16 @@ Stack: React 19, TypeScript, Vite, Tailwind 4, Lucide, React Router, Zustand · 
 | 10 | Mismo producto entre tiendas con identificadores verificables; avisos de reacondicionados; diferencias en lenguaje sencillo | Hecha |
 | 11 | Contrato de herramientas para el asistente de voz (ElevenLabs) y revisión del destino antes de abrir una tienda | Hecha; agente real sin probar |
 | 12 | Accesibilidad automática con axe-core, foco dentro de los diálogos, adaptaciones comprobadas | Hecha; sin lectores de pantalla ni auditoría |
+| 13 | **Segunda etapa** (rama `feature/pausa-polish`): interfaz con modos asistido y exploración, verificación automática de las 3 primeras recomendaciones, copias frescas de Firecrawl (`maxAge`), tiendas lentas al final y tiempos por tienda, costo total solo con precio y despacho conocidos, consentimiento de voz, página de privacidad, selector de fuente real/demostración, PiP probado en Chrome real, preparación desacoplada para ElevenLabs | Hecha (2026-12-02); sin push ni merge |
 
 ## 5. Bloqueos y pendientes
 
-1. **Firecrawl real**: 8 consultas de 6 categorías y 18 fichas verificadas ([FIRECRAWL.md](FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Corregidos: precios por litro/kilo/unidad, marcas pegadas, un modelo mal leído, categorías mostradas como producto. Abiertos: **vestuario** no da resultados útiles; la lista de una tienda puede estar desactualizada (mitigado con "Confirmar precio en la ficha"); precios con tarjeta sin revisión manual en navegador.
-2. **Integración del equipo**: no existe `develop`; `origin/main` solo tiene la planificación. Un conflicto previsto en `README.md`. El agente de ElevenLabs no se ha probado con el contrato ([INTEGRACION.md](INTEGRACION.md)).
+1. **Firecrawl real**: 8 consultas de 6 categorías, 18 fichas verificadas y 6 flujos completos con verificación automática ([FIRECRAWL.md](FIRECRAWL.md#65-flujo-completo-con-verificación-automática-segunda-etapa-2026-12-02)). Abiertos también: Ripley y abc sin datos estructurados en la ficha (quedan pendientes de confirmación); Hites y Entel agotan el tiempo con frecuencia. Corregidos: precios por litro/kilo/unidad, marcas pegadas, un modelo mal leído, categorías mostradas como producto. Abiertos: **vestuario** no da resultados útiles; la lista de una tienda puede estar desactualizada (mitigado con "Confirmar precio en la ficha"); precios con tarjeta sin revisión manual en navegador.
+2. **Integración del equipo**: `develop` existe y es igual a `feature/pausa-mvp`; aún no incluye los documentos de `origin/main`. Un conflicto previsto en `README.md`. El agente de ElevenLabs no se ha probado con el contrato ([INTEGRACION.md](INTEGRACION.md)).
 3. **Guías de Ripley y Paris**: Ripley respondió 403 al acceso automático y Paris carga sus productos con JavaScript. Ambas usan la guía general hasta una revisión manual.
 4. **Ficha de producto y carrito de Falabella**: solo se verificó la página pública de resultados.
-5. **PiP real**: probar en Chrome con ventana visible (las pruebas automáticas usan la alternativa).
-6. **Accesibilidad**: axe-core sin infracciones en 10 pantallas (estándar y alto contraste); pruebas con lectores de pantalla y auditoría WCAG pendientes.
+5. **PiP real**: probado en Chrome 158 con ventana visible, manejado por Playwright ([FLOATING_GUIDE.md](FLOATING_GUIDE.md#7-estado-de-las-pruebas)). Falta repetirlo con una persona y con lector de pantalla.
+6. **Accesibilidad**: axe-core sin infracciones en 11 pantallas y en el diálogo de consentimiento (estándar y alto contraste). El protocolo de VoiceOver está preparado pero no ejecutado. La auditoría WCAG sigue pendiente.
 7. **Cancelación en el backend**: detener las extracciones cuando se cierra la conexión está implementado, pero sin prueba automática.
 8. **Tamaño del bundle**: ~604 KB de JavaScript sin dividir. Conviene separar por ruta (VITRINA+, Comprar seguro, Exploración).
 
