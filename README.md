@@ -83,6 +83,7 @@ La clave **solo** vive en el backend. Nunca la pongas en el frontend ni uses el 
 | `npm run sample:firecrawl -w backend -- salida.json "consulta"…` | Guarda una muestra real en JSON para verificarla a mano (consume créditos) |
 | `npm run flow:firecrawl -w backend -- salida.json "consulta"…` | Flujo real completo: búsqueda, ranking y verificación automática, con tiempos por etapa y por tienda (consume créditos) |
 | `npm run check:pip` | Prueba real de la guía flotante (Document PiP) en Chrome con ventana visible; requiere `npm run dev` en modo demostración |
+| `npm run brand:audit` | Lista las menciones del nombre comercial fuera de `shared/src/brand.ts` (preparación del cambio de nombre; solo lee) |
 | `npm run agent:tools -w shared` | Imprime las 18 herramientas (nombre, descripción, JSON Schema) y las reglas de datos para configurar el agente de voz |
 
 ## Estructura
@@ -127,7 +128,7 @@ scripts/    Revisión de credenciales.
 - **Integración con ElevenLabs**: postergada a la última etapa. El contrato y las 18 herramientas están listos y probados con un agente simulado; la conversación real no se ha probado ni se confirmó el ID de la voz "Javiera" (ver [docs/ELEVENLABS.md](docs/ELEVENLABS.md)).
 - **Document Picture-in-Picture**: probado de forma automatizada con ventana visible, no con una persona ni con lector de pantalla; en tiendas reales PAUSA no ve ni controla la página.
 - Lectores de pantalla (NVDA, VoiceOver, TalkBack) y una **auditoría WCAG** formal: no se han hecho (hay un protocolo de VoiceOver preparado). PAUSA no declara cumplimiento WCAG.
-- **Ley 21.719**: revisión preliminar del equipo, no legal. PAUSA no declara cumplimiento legal (ver [docs/SECURITY.md](docs/SECURITY.md)).
+- **Ley 21.719** (vigente desde el 15 de octubre de 2027, según la Ley 21.855): PAUSA se diseñó anticipadamente considerando sus exigencias, pero no tiene revisión legal ni certificación y no declara cumplimiento (ver [docs/SECURITY.md](docs/SECURITY.md)).
 - Pruebas con personas mayores y personas con discapacidad: ver [docs/MEDICION_IMPACTO.md](docs/MEDICION_IMPACTO.md).
 
 ## Documentación
@@ -137,9 +138,11 @@ scripts/    Revisión de credenciales.
 - [docs/FLOATING_GUIDE.md](docs/FLOATING_GUIDE.md): guía flotante y guías por comercio
 - [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): accesibilidad y voz
 - [docs/SECURITY.md](docs/SECURITY.md): seguridad, privacidad y PAUSA Protect
-- [docs/DEMO.md](docs/DEMO.md): guion de la demostración y plan de respaldo
+- [docs/DEMO.md](docs/DEMO.md): dos recorridos de demostración (productos reales y respaldo ficticio)
 - [docs/INTEGRACION.md](docs/INTEGRACION.md): contratos entre buscador, interfaz, asistente de voz y guía; estado de las ramas
-- [docs/ELEVENLABS.md](docs/ELEVENLABS.md): pasos exactos para conectar el agente de voz (última etapa)
+- [docs/ELEVENLABS.md](docs/ELEVENLABS.md): guía de integración del agente de voz (rama `feature/elevenlabs`, última etapa)
+- [docs/VALIDACION_MANUAL.md](docs/VALIDACION_MANUAL.md): pruebas manuales paso a paso (aún no realizadas)
+- [docs/MARCA.md](docs/MARCA.md): cómo cambiar el nombre comercial
 - `/privacidad` (en la aplicación): política de privacidad del prototipo
 - [docs/MEDICION_IMPACTO.md](docs/MEDICION_IMPACTO.md): cómo mediremos el impacto
 - [docs/DECLARACION_IA.md](docs/DECLARACION_IA.md): uso de inteligencia artificial en el desarrollo

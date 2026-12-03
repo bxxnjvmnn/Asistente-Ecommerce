@@ -96,6 +96,8 @@ El motor es de reglas (no un modelo de lenguaje). Entiende, entre otras cosas:
 
 ## 6. Protocolo manual con VoiceOver (preparado, **no ejecutado**)
 
+La versión con casillas para registrar resultados está en [VALIDACION_MANUAL.md](VALIDACION_MANUAL.md#10-voiceover-en-macos).
+
 Para macOS con Safari o Chrome. Activar VoiceOver con ⌘ + F5. Anotar en cada paso: qué se anunció, si fue comprensible y si hubo que adivinar.
 
 1. **Inicio:** con VO + U → Puntos de referencia, deben aparecer "Modalidad", "Principal" (o el botón "Menú"), el contenido principal y el pie. Usar el enlace "Saltar al contenido".
