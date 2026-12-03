@@ -21,6 +21,8 @@ export type VerificationState =
   | 'out_of_stock'
   /** La ficha muestra otro producto o variante: no se recomienda. */
   | 'other_product'
+  /** La tienda responde que la ficha no existe: no se recomienda. */
+  | 'page_missing'
   /** No se pudo comprobar (la tienda no publica datos legibles, pide sesión o no respondió). */
   | 'pending';
 
@@ -97,10 +99,13 @@ export function assessPriceCheck(listing: ProductResult, check: PriceCheckRespon
     conditionalPrice: !card ? 'not_applicable' : check.pagePrices.includes(card.price!) ? 'ok' : 'unknown',
     availability: check.availability === 'in_stock' ? 'ok' : check.availability === 'out_of_stock' ? 'different' : 'unknown',
     seller: !check.pageSeller || !listing.seller.name ? 'unknown' : sameSeller(check.pageSeller, listing.seller.name) ? 'ok' : 'different',
-    link: check.status === 'unavailable' ? 'unknown' : 'ok',
+    link: !check.pageFound ? 'different' : check.status === 'unavailable' ? 'unknown' : 'ok',
   };
   const base = { checkedAt: check.checkedAt, checks, pagePrice: check.status === 'different' ? check.pagePrice : null };
 
+  if (!check.pageFound) {
+    return { ...base, state: 'page_missing', label: 'La ficha ya no existe', detail: 'La tienda indica que la página de este producto no existe. No lo recomendamos.' };
+  }
   if (conflict) {
     return { ...base, state: 'other_product', label: 'La ficha muestra otro producto', detail: `La ficha de la tienda no coincide con este resultado. ${conflict} No lo recomendamos hasta revisarlo.` };
   }

@@ -319,3 +319,31 @@ describe('Búsqueda real: fichas leídas durante la búsqueda', () => {
     expect(m.calls.filter((c) => c.path === '/v2/scrape')).toHaveLength(1);
   });
 });
+
+describe('Casos reales del 2026-12-02', () => {
+  it('ficha que ya no existe (Lider: "Esta página no se encontró"): no se confirma ni se recomienda', async () => {
+    const URL_OK = 'https://super.lider.cl/ip/detergentes/detergente-liquido-piel-sensible-doypack/00780500032448';
+    const m = mockFetch(() => ({ status: 200, json: { success: true, data: { markdown: '# Lo sentimos\n\nEsta página no se encontró. [Volver al inicio](https://www.lider.cl/inicio)', rawHtml: '<html></html>', metadata: { url: URL_OK, statusCode: 404 } } } }));
+    const a = createApp(testConfig({ firecrawlApiKey: SECRET, demoMode: false }), { fetchImpl: m.fn });
+    const res = await request(a).post('/api/products/verify-price').send({ url: URL_OK, expectedPrice: 1000 });
+    expect(res.body).toMatchObject({ status: 'unavailable', pageFound: false });
+    expect(res.body.message).toMatch(/ya no existe/);
+  });
+
+  it('los rangos del filtro de precio de la tienda no se toman como precio de un producto', () => {
+    const md = [
+      'Precio',
+      '$1.000 - $5.000',
+      'Menos de $1.000',
+      '[Detergente Líquido Doypack 400 ml](https://super.lider.cl/ip/detergentes/detergente-doypack/00780500032448)',
+      '$2.990',
+      '[Detergente Líquido Botella 3 L](https://super.lider.cl/ip/detergentes/detergente-3l/00780500018224)',
+      '$9.290',
+      '[Suavizante 1 L](https://super.lider.cl/ip/suavizantes/suavizante-1l/00750619514383)',
+      '$5.790',
+    ].join('\n\n');
+    const items = extractListingItems(md, 'https://super.lider.cl/browse/detergentes/123');
+    expect(items.map((i) => i.price)).toEqual([2990, 9290, 5790]);
+  });
+});
+

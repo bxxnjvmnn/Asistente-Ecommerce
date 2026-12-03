@@ -7,7 +7,10 @@ import { PRODUCT_PATH } from '../normalization/patterns';
 import { extractStructuredProduct, type StructuredProduct } from '../normalization/structuredData';
 import { SearchError } from '../search/providers';
 
-type CachedCheck = Pick<PriceCheckResponse, 'url' | 'pagePrices' | 'availability' | 'pageTitle' | 'pageModel' | 'pageBrand' | 'pageSeller' | 'checkedAt'>;
+type CachedCheck = Pick<PriceCheckResponse, 'url' | 'pagePrices' | 'availability' | 'pageTitle' | 'pageModel' | 'pageBrand' | 'pageSeller' | 'pageFound' | 'checkedAt'>;
+
+/** Páginas de error de las tiendas ("Lo sentimos. Esta página no se encontró"). */
+const NOT_FOUND = /(p[aá]gina no (se )?(encontr|existe)|no encontramos (esta|la) p[aá]gina|error 404|page not found|producto no (est[aá] )?disponible en este momento y no existe)/i;
 
 /**
  * Confirma el precio en la ficha individual de un comercio conocido.
@@ -34,7 +37,7 @@ export class PriceCheckService {
   }
 
   private unavailable(url: URL, message: string): PriceCheckResponse {
-    return { url: url.toString(), status: 'unavailable', pagePrice: null, pagePrices: [], availability: 'unknown', pageTitle: null, pageModel: null, pageBrand: null, pageSeller: null, checkedAt: new Date().toISOString(), cached: false, message };
+    return { url: url.toString(), status: 'unavailable', pagePrice: null, pagePrices: [], availability: 'unknown', pageTitle: null, pageModel: null, pageBrand: null, pageSeller: null, pageFound: true, checkedAt: new Date().toISOString(), cached: false, message };
   }
 
   private static key(url: URL): string {
@@ -45,7 +48,7 @@ export class PriceCheckService {
    * Guarda los datos estructurados de una ficha ya descargada (por ejemplo, durante la búsqueda),
    * para que confirmar ese precio no consuma otro crédito mientras dure la caché.
    */
-  remember(url: URL, sd: StructuredProduct | null): CachedCheck {
+  remember(url: URL, sd: StructuredProduct | null, pageFound = true): CachedCheck {
     const base: CachedCheck = {
       url: url.toString(),
       pagePrices: sd?.prices ?? [],
@@ -54,6 +57,7 @@ export class PriceCheckService {
       pageModel: sd?.model ?? null,
       pageBrand: sd?.brand ?? null,
       pageSeller: sd?.seller ?? null,
+      pageFound,
       checkedAt: new Date().toISOString(),
     };
     this.cache.set(PriceCheckService.key(url), base);
@@ -79,7 +83,13 @@ export class PriceCheckService {
       if (looksLikeLoginWall(data.markdown ?? '')) {
         return this.unavailable(url, 'La tienda pide iniciar sesión para ver la ficha. PAUSA no inicia sesión por ti: revisa el precio en la tienda.');
       }
-      base = this.remember(url, extractStructuredProduct(data.rawHtml ?? ''));
+      const sd = extractStructuredProduct(data.rawHtml ?? '');
+      const status = data.metadata?.statusCode ?? 200;
+      const missing = !sd && (status === 404 || status === 410 || NOT_FOUND.test((data.markdown ?? '').slice(0, 4000)));
+      base = this.remember(url, sd, !missing);
+    }
+    if (!base.pageFound) {
+      return { ...base, status: 'unavailable', pagePrice: null, cached, message: 'La tienda indica que esta ficha ya no existe (página no encontrada). No lo recomendamos: busca el producto de nuevo en la tienda.' };
     }
     return { ...base, ...explainPriceCheck(req.expectedPrice, base.pagePrices, base.availability), cached };
   }

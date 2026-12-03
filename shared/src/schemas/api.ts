@@ -34,6 +34,8 @@ export const SearchSourceSchema = z.object({
   merchantName: z.string(),
   status: z.enum(['ok', 'failed', 'skipped']),
   reason: z.string().nullable(),
+  /** Tiempo real que tardó esta página (ms); null si no se pidió. */
+  durationMs: z.number().nullable().default(null),
 });
 export type SearchSource = z.infer<typeof SearchSourceSchema>;
 

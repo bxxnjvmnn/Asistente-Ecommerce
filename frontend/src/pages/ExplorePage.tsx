@@ -55,7 +55,7 @@ export function ExplorePage() {
     const list = ranked
       .filter((r) => allowed.has(r.product.id))
       .filter((r) => !onlyConfirmed || r.verification?.state === 'confirmed' || r.verification?.state === 'price_updated')
-      .filter((r) => !hideUnavailable || (r.product.availability !== 'out_of_stock' && r.verification?.state !== 'other_product'));
+      .filter((r) => !hideUnavailable || (r.product.availability !== 'out_of_stock' && r.verification?.state !== 'other_product' && r.verification?.state !== 'page_missing'));
     if (sort === 'recommended') return list;
     // Total = precio + despacho, solo si ambos se conocen; los demás quedan al final (nunca se estiman).
     if (sort === 'total_asc') return [...list].sort((a, b) => (a.totalCost ?? Infinity) - (b.totalCost ?? Infinity));

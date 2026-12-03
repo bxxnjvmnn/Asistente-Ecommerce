@@ -111,7 +111,7 @@ export class FirecrawlProvider implements ProductSearchProvider {
     };
     for (const r of web) {
       try {
-        if (walled(r.url)) sources.push({ url: r.url, merchantName: new URL(r.url).hostname.replace(/^www\./, ''), status: 'skipped', reason: 'Esta página pidió iniciar sesión hace poco. PAUSA no inicia sesión por ti.' });
+        if (walled(r.url)) sources.push({ url: r.url, merchantName: new URL(r.url).hostname.replace(/^www\./, ''), status: 'skipped', reason: 'Esta página pidió iniciar sesión hace poco. PAUSA no inicia sesión por ti.', durationMs: null });
       } catch {
         /* URL inválida: la descarta el filtro */
       }
@@ -126,7 +126,7 @@ export class FirecrawlProvider implements ProductSearchProvider {
     const picked = selectForScrape(open, term, this.opts.scrapeLimit);
     const selected = this.byLatency(picked.selected);
     const skipped = picked.skipped;
-    for (const s of skipped.slice(0, 10)) sources.push({ url: s.url, merchantName: s.merchantName, status: 'skipped', reason: s.score < 2 ? 'No parece una página de productos' : 'Límite de páginas por búsqueda' });
+    for (const s of skipped.slice(0, 10)) sources.push({ url: s.url, merchantName: s.merchantName, status: 'skipped', reason: s.score < 2 ? 'No parece una página de productos' : 'Límite de páginas por búsqueda', durationMs: null });
     if (selected.length === 0) {
       warnings.push({ code: 'no_product_pages', message: 'No encontramos fichas de producto claras para esta búsqueda. Prueba con otras palabras.' });
       return { products: [], sources, warnings, incomplete: false, builtQuery: query, timings: { searchMs, firstProductMs, totalMs: Date.now() - t0 } };
@@ -155,7 +155,9 @@ export class FirecrawlProvider implements ProductSearchProvider {
     ctx.emit.planned?.(selected.map((c) => ({ url: c.url, merchantName: c.merchantName })));
     const failureDetails: string[] = [];
 
-    const sourceFor = (c: (typeof selected)[number], r: PromiseSettledResult<PageOutcome>): SearchSource => {
+    const durations = new Map<string, number>();
+    const sourceFor = (c: (typeof selected)[number], r: PromiseSettledResult<PageOutcome>): SearchSource => ({ ...sourceBase(c, r), durationMs: durations.get(c.url) ?? null });
+    const sourceBase = (c: (typeof selected)[number], r: PromiseSettledResult<PageOutcome>): Omit<SearchSource, 'durationMs'> => {
       if (r.status === 'fulfilled') {
         const v = r.value;
         if (v.kind === 'product') return { url: c.url, merchantName: c.merchantName, status: 'ok', reason: null };
@@ -172,9 +174,7 @@ export class FirecrawlProvider implements ProductSearchProvider {
     const readPage = async (c: (typeof selected)[number]): Promise<PageOutcome> => {
       // Si la dirección parece una ficha individual, se piden también sus datos estructurados (sin costo extra).
       const looksLikeProduct = PRODUCT_PATH.some((re) => re.test(new URL(c.url).pathname));
-      const started = Date.now();
       const data = await this.client.scrape(c.url, { productFormat: this.opts.useProductFormat, rawHtml: looksLikeProduct, maxAgeMs: this.opts.maxAgeMs }, ctx.signal);
-      this.recordLatency(c.url, Date.now() - started);
       const md = data.markdown ?? '';
       const pageUrl = data.metadata?.url ?? data.metadata?.sourceURL ?? c.url;
       // La tienda pide iniciar sesión: PAUSA no inicia sesión ni intenta evitarlo.
@@ -217,11 +217,15 @@ export class FirecrawlProvider implements ProductSearchProvider {
         // Cada página informa su resultado apenas termina: las demás tiendas siguen en curso
         // y lo ya encontrado se conserva aunque otra falle.
         let settled: PromiseSettledResult<PageOutcome>;
+        const started = Date.now();
         try {
           settled = { status: 'fulfilled', value: await readPage(c) };
         } catch (reason) {
           settled = { status: 'rejected', reason };
         }
+        // También cuenta lo que tardó una tienda que falló por tiempo de espera: la próxima vez va al final.
+        durations.set(c.url, Date.now() - started);
+        if (!ctx.signal?.aborted) this.recordLatency(c.url, durations.get(c.url)!);
         if (!ctx.signal?.aborted) {
           const n = settled.status === 'fulfilled' && 'products' in settled.value ? settled.value.products.length : 0;
           ctx.emit.source?.(sourceFor(c, settled), n);

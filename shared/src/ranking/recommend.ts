@@ -191,7 +191,7 @@ export function rankProducts(products: ProductResult[], criteria: RankingCriteri
 
     // Revisión de la ficha individual: manda sobre lo leído en la lista.
     const verification = criteria.verifications?.[p.id] ?? null;
-    if (verification?.state === 'other_product') excludedReason ??= verification.detail;
+    if (verification?.state === 'other_product' || verification?.state === 'page_missing') excludedReason ??= verification.detail;
     if (verification?.state === 'out_of_stock') excludedReason ??= 'La ficha de la tienda indica que está agotado.';
     if (verification && (verification.state === 'confirmed' || verification.state === 'price_updated')) reasons.push('su precio está confirmado en la ficha de la tienda');
     if (p.availability === 'out_of_stock') excludedReason ??= 'La tienda lo muestra sin stock.';

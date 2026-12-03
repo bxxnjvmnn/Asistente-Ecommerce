@@ -19,7 +19,7 @@ function make(over: Partial<ProductResult> & { id: string; title: string }): Pro
 function check(expected: number | null, prices: number[], over: Partial<PriceCheckResponse> = {}): PriceCheckResponse {
   const availability = over.availability ?? 'in_stock';
   return {
-    url: 'https://www.lider.cl/ip/tv/x/00000000000009', pagePrices: prices, availability, pageTitle: null, pageModel: null, pageBrand: null, pageSeller: null,
+    url: 'https://www.lider.cl/ip/tv/x/00000000000009', pagePrices: prices, availability, pageTitle: null, pageModel: null, pageBrand: null, pageSeller: null, pageFound: true,
     checkedAt: '2026-12-02T10:00:00.000Z', cached: false, ...explainPriceCheck(expected, prices, availability), ...over,
   };
 }
@@ -75,4 +75,13 @@ describe('Revisión de la ficha individual', () => {
     expect(r[1].excludedReason).toMatch(/agotado/);
     expect(r[1].totalCost).toBeNull(); // despacho desconocido: no se calcula un total
   });
+
+  it('la ficha ya no existe: se excluye de la recomendación', () => {
+    const v = assessPriceCheck(tv, { ...check(299_990, []), status: 'unavailable', availability: 'unknown', pageFound: false });
+    expect(v.state).toBe('page_missing');
+    expect(v.checks.link).toBe('different');
+    const r = rankProducts([tv], { query: 'tv', budgetMax: null, requiredFeatures: [], preferences: {}, verifications: { tv: v } });
+    expect(r[0].excludedReason).toMatch(/no existe/);
+  });
 });
+

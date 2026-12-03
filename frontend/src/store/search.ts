@@ -11,6 +11,8 @@ export interface StoreProgress {
   state: 'pending' | 'ok' | 'failed' | 'skipped';
   reason: string | null;
   productCount: number;
+  /** Segundos reales que tardó la tienda (cuando terminó). */
+  durationMs: number | null;
 }
 
 export interface ActiveCriteria {
@@ -123,10 +125,10 @@ export const useSearch = create<SearchState>()((set, get) => ({
           if (get().controller !== controller) return;
           if (e.type === 'status') set({ statusMessage: e.message });
           if (e.type === 'product') set((s) => ({ products: s.products.some((p) => p.id === e.product.id) ? s.products : [...s.products, e.product] }));
-          if (e.type === 'planned') set({ progress: e.pages.map((pg) => ({ ...pg, state: 'pending', reason: null, productCount: 0 })) });
+          if (e.type === 'planned') set({ progress: e.pages.map((pg) => ({ ...pg, state: 'pending', reason: null, productCount: 0, durationMs: null })) });
           if (e.type === 'source')
             set((s) => ({
-              progress: s.progress.map((pg) => (pg.url === e.source.url ? { ...pg, state: e.source.status, reason: e.source.reason, productCount: e.productCount } : pg)),
+              progress: s.progress.map((pg) => (pg.url === e.source.url ? { ...pg, state: e.source.status, reason: e.source.reason, productCount: e.productCount, durationMs: e.source.durationMs ?? null } : pg)),
             }));
         },
         controller.signal,

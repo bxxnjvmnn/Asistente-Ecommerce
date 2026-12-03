@@ -27,7 +27,7 @@ vi.mock('../services/api', async (orig) => {
     })),
     verifyPrice: vi.fn(async (url: string, expected: number | null): Promise<PriceCheckResponse> => ({
       url, status: 'different', pagePrice: 289990, pagePrices: [289990], availability: 'in_stock', pageTitle: 'Lavadora Samsung 9 kg WA90T',
-      pageModel: 'WA90T', pageBrand: 'Samsung', pageSeller: 'Falabella', checkedAt: '2026-12-02T12:01:00.000Z', cached: false,
+      pageModel: 'WA90T', pageBrand: 'Samsung', pageSeller: 'Falabella', pageFound: true, checkedAt: '2026-12-02T12:01:00.000Z', cached: false,
       message: `El precio de la ficha es distinto al que mostró PAUSA. PAUSA mostraba ${expected}.`,
     })),
   };
