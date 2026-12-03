@@ -1,3 +1,4 @@
+import { BRAND } from '@pausa/shared';
 import { create } from 'zustand';
 
 /**
@@ -63,7 +64,7 @@ export function syncHtmlAttributes(target: Window): void {
 }
 
 /** Debe llamarse directamente desde un clic (requiere gesto del usuario). */
-export async function openPipWindow(title = 'PAUSA Guía'): Promise<Window | null> {
+export async function openPipWindow(title: string = BRAND.guideName): Promise<Window | null> {
   const api = window.documentPictureInPicture;
   if (!api) {
     usePip.getState().set({ error: 'Tu navegador no permite ventanas flotantes.' });

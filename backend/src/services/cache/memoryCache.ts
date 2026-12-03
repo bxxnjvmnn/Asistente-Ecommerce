@@ -47,8 +47,9 @@ export async function mapLimit<T, R>(
   limit: number,
   fn: (item: T, index: number) => Promise<R>,
   signal?: AbortSignal,
-): Promise<PromiseSettledResult<R>[]> {
-  const results: PromiseSettledResult<R>[] = new Array(items.length);
+): Promise<(PromiseSettledResult<R> | undefined)[]> {
+  // Misma posición que `items`; `undefined` = no alcanzó a empezar (cancelada o límite de tiempo).
+  const results: (PromiseSettledResult<R> | undefined)[] = Array.from({ length: items.length }, () => undefined);
   let next = 0;
   async function worker() {
     while (next < items.length) {
@@ -62,5 +63,5 @@ export async function mapLimit<T, R>(
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker));
-  return results.filter(Boolean);
+  return results;
 }

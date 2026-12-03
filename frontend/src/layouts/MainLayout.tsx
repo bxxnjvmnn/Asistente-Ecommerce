@@ -1,11 +1,15 @@
-import { Accessibility, House, Scale, ShieldCheck, Telescope, TriangleAlert, X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { BRAND } from '@pausa/shared';
+import { Accessibility, LayoutGrid, Menu, MessagesSquare, Scale, ShieldCheck, TriangleAlert, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { Logo } from '../components/Logo';
 import { GuideHost } from '../features/floating-guide/GuideHost';
 import { BuyDialog } from '../features/floating-guide/BuyDialog';
 import { useGuideSync } from '../features/floating-guide/useGuideSync';
+import { useAutoVerify } from '../features/verification/autoVerify';
 import { ProductDetailsDialog } from '../features/search/ProductDetailsDialog';
+import { VoiceHelpButton } from '../features/voice/VoiceHelpButton';
+import { useVoiceHelp } from '../features/voice/voiceHelp';
 import { useApplyPreferences } from '../hooks/useApplyPreferences';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { useAnnouncer } from '../store/announcer';
@@ -14,10 +18,14 @@ import { useHealth } from '../store/health';
 import { usePreferences } from '../store/preferences';
 import { useSearch } from '../store/search';
 
+/** Dos modalidades de la misma plataforma. */
+const MODES = [
+  { to: '/', label: 'Modo asistido', hint: `${BRAND.name} te guía`, icon: MessagesSquare, end: true },
+  { to: '/explorar', label: 'Modo exploración', hint: 'Catálogo y filtros', icon: LayoutGrid, end: false },
+];
+
 const NAV = [
-  { to: '/', label: 'Inicio', icon: House, end: true },
-  { to: '/explorar', label: 'Explorar', icon: Telescope },
-  { to: '/comparar', label: 'Mis comparaciones', icon: Scale },
+  { to: '/comparar', label: 'Comparaciones', icon: Scale },
   { to: '/comprar-seguro', label: 'Comprar seguro', icon: ShieldCheck },
   { to: '/accesibilidad', label: 'Accesibilidad', icon: Accessibility },
 ];
@@ -51,11 +59,14 @@ export function MainLayout() {
   useApplyPreferences();
   useShortcuts();
   useGuideSync();
+  useAutoVerify();
+  useVoiceHelp();
   const { health, offline, load } = useHealth();
   const mode = useSearch((s) => s.mode);
   const compareCount = useCompare((s) => s.items.length);
   const polite = useAnnouncer((s) => s.polite);
   const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     void load();
@@ -67,6 +78,7 @@ export function MainLayout() {
   useEffect(() => {
     if (prevPath.current === location.pathname) return;
     prevPath.current = location.pathname;
+    setMenuOpen(false);
     document.getElementById('contenido')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   }, [location.pathname]);
@@ -80,20 +92,60 @@ export function MainLayout() {
       </a>
       {demo && <DemoBanner />}
       <AlertBanner />
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <NavLink to="/" className="rounded-xl">
-            <Logo />
+      <header className="z-40 border-b md:sticky md:top-0 border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
+        <div className="border-b border-slate-100 bg-cloud/60">
+          <div className="mx-auto flex max-w-7xl items-center justify-end gap-3 px-4 py-1.5">
+            <p className="hidden font-semibold text-slate-700 sm:block">¿Te cuesta leer la pantalla?</p>
+            <VoiceHelpButton />
+          </div>
+        </div>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+          <NavLink to="/" className="mr-auto rounded-xl md:mr-0">
+            <Logo taglineClass="hidden sm:block xl:hidden 2xl:block" />
             <span className="sr-only"> (ir al inicio)</span>
           </NavLink>
-          <nav aria-label="Principal">
-            <ul className="flex flex-wrap gap-1">
-              {NAV.map(({ to, label, icon: Icon, end }) => (
+          <nav aria-label="Modalidad" className="order-last w-full md:order-none md:mx-auto md:w-auto">
+            <ul className="grid grid-cols-2 gap-1 rounded-2xl bg-cloud p-1">
+              {MODES.map(({ to, label, hint, icon: Icon, end }) => (
                 <li key={to}>
                   <NavLink
                     to={to}
                     end={end}
-                    className={({ isActive }) => `tap inline-flex items-center gap-2 rounded-2xl px-3 py-2 font-semibold ${isActive ? 'bg-petrol text-white' : 'text-petrol hover:bg-petrol/5'}`}
+                    className={({ isActive }) =>
+                      `tap flex items-center justify-center gap-2 rounded-xl px-3 py-1.5 text-center font-semibold transition-colors ${isActive ? 'bg-white text-petrol shadow-sm ring-1 ring-petrol/10' : 'text-slate-700 hover:text-petrol'}`
+                    }
+                  >
+                    <Icon aria-hidden className="h-5 w-5 shrink-0" />
+                    <span className="leading-tight">{label}</span>
+                    <span className="sr-only"> ({hint})</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <button
+            type="button"
+            className="btn-ghost !px-3 xl:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="menu-secundario"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            {menuOpen ? <X aria-hidden className="h-5 w-5" /> : <Menu aria-hidden className="h-5 w-5" />}
+            Menú
+            {compareCount > 0 && !menuOpen && (
+              <span className="rounded-full bg-teal-light px-2 text-sm font-bold text-ink">
+                {compareCount}
+                <span className="sr-only"> productos para comparar</span>
+              </span>
+            )}
+          </button>
+          <nav id="menu-secundario" aria-label="Principal" className={`${menuOpen ? 'block' : 'hidden'} w-full xl:block xl:w-auto`}>
+            <ul className="flex flex-col gap-1 xl:flex-row">
+              {NAV.map(({ to, label, icon: Icon }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    className={({ isActive }) => `tap inline-flex w-full items-center gap-2 rounded-xl px-3 py-2 font-semibold ${isActive ? 'bg-petrol text-white' : 'text-petrol hover:bg-petrol/5'}`}
                   >
                     <Icon aria-hidden className="h-5 w-5" />
                     <span>{label}</span>
@@ -112,17 +164,32 @@ export function MainLayout() {
       </header>
       {offline && (
         <p role="alert" className="bg-danger px-4 py-2 text-center font-semibold text-white">
-          No pudimos conectar con el servidor de PAUSA. Revisa que esté encendido (npm run dev).
+          No pudimos conectar con el servidor de {BRAND.name}. Revisa que esté encendido (npm run dev).
         </p>
       )}
       <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:py-10">
         <Outlet />
       </main>
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl space-y-1 px-4 py-6 text-sm text-slate-600">
-          <p className="font-semibold text-petrol">PAUSA AI — Compra sin miedo. Compra sin barreras.</p>
-          <p>PAUSA no vende productos: busca, compara y te acompaña. Las compras se realizan en las tiendas originales. No garantizamos precios ni disponibilidad: confírmalos siempre en la tienda.</p>
-          <p>Prototipo para la Hackathon Tertulias 2026 (Chile). Las recomendaciones no son pagadas por ningún comercio.</p>
+      <footer className="mt-8 border-t border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm text-slate-700 md:grid-cols-3">
+          <div className="space-y-2">
+            <Logo />
+            <p className="font-semibold text-petrol">{BRAND.motto}</p>
+          </div>
+          <div className="space-y-1">
+            <p className="font-semibold text-petrol">Cómo funciona</p>
+            <p>{BRAND.name} no vende productos: busca en tiendas, compara y te acompaña. La compra se hace en la tienda original. Los precios y el stock pueden cambiar: confírmalos siempre en la tienda.</p>
+          </div>
+          <div className="space-y-1">
+            <p className="font-semibold text-petrol">Tus datos</p>
+            <p>Sin cuentas. No pedimos contraseñas, claves ni datos de tarjetas. Las recomendaciones no son pagadas por ningún comercio.</p>
+            <p>
+              <NavLink to="/privacidad" className="font-semibold text-teal-dark underline">
+                Privacidad y proveedores
+              </NavLink>
+            </p>
+            <p className="text-slate-600">Prototipo para la Hackathon Tertulias 2026 (Chile).</p>
+          </div>
         </div>
       </footer>
       <div aria-live="polite" aria-atomic="true" className="sr-only">

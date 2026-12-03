@@ -9,6 +9,7 @@ import { ExplorePage } from './pages/ExplorePage';
 import { GuidePage, GuideWindowPage } from './pages/GuidePage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { SafetyPage } from './pages/SafetyPage';
 
 function GuideWindowShell() {
@@ -28,6 +29,7 @@ export const routes = [
       { path: 'comprar-seguro', element: <SafetyPage /> },
       { path: 'accesibilidad', element: <AccessibilityPage /> },
       { path: 'guia', element: <GuidePage /> },
+      { path: 'privacidad', element: <PrivacyPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

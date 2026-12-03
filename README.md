@@ -15,18 +15,25 @@ Prototipo para la **Hackathon Tertulias 2026 (Chile)**. Es una demostración loc
 
 | Módulo | Qué hace hoy | Documento |
 | --- | --- | --- |
-| **PAUSA Search** | Búsqueda multicomercio con Firecrawl v2 (Search + Scrape): lee cada tarjeta de las listas de las tiendas, muestra los productos apenas llegan con el estado real de cada tienda, conserva lo obtenido si una tienda falla, y permite **confirmar el precio en la ficha** antes de comprar. Caché de 10 min y modo demostración. | [docs/FIRECRAWL.md](docs/FIRECRAWL.md) |
-| **PAUSA Compare** | Recomendación determinista (necesidad 35 %, precio 25 %, características 20 %, despacho 10 %, facilidad de uso 10 %) con el presupuesto como restricción principal; facilidad de uso solo con evidencia; aviso de productos reacondicionados; 3 alternativas y diferencias explicadas en lenguaje sencillo; **el mismo producto en distintas tiendas** agrupado solo con identificadores verificables (código de modelo, o línea + capacidad, sin diferencias de color, tamaño o capacidad); comparador de hasta 3 productos. | [docs/PLAN.md](docs/PLAN.md) |
-| **PAUSA Voice** | Dictado y lectura en voz alta con la Web Speech API del navegador (es-CL). El micrófono se apaga solo en los pasos sensibles (inicio de sesión y pago). | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
+| **PAUSA Search** | **Busca directamente en el buscador de las grandes cadenas de Chile** (Falabella, Paris, Ripley, Sodimac, Easy, Lider, Hites y abc, según la categoría), con Firecrawl v2 (Scrape; Search como complemento): lee cada tarjeta de las listas de las tiendas, muestra los productos apenas llegan con el estado real y el tiempo de cada tienda (las lentas se extraen al final), conserva lo obtenido si una tienda falla, y **confirma automáticamente en su ficha las 3 primeras recomendaciones** (nombre, modelo, variante, precio, precio con condición, disponibilidad, vendedor y enlace). Caché de 10 min y modo demostración. | [docs/FIRECRAWL.md](docs/FIRECRAWL.md) |
+| **PAUSA Compare** | Recomendación determinista (pesos relativos: necesidad 35, precio 25, características 20, despacho 10, facilidad de uso 10, disponibilidad 5) con el presupuesto como restricción principal; excluye lo que la ficha confirma agotado, inexistente u otro producto; costo total solo cuando se conocen precio y despacho; facilidad de uso solo con evidencia; aviso de productos reacondicionados; 3 alternativas y diferencias explicadas en lenguaje sencillo; **el mismo producto en distintas tiendas** agrupado solo con identificadores verificables (código de modelo, o línea + capacidad, sin diferencias de color, tamaño o capacidad); comparador de hasta 3 productos. | — |
+| **PAUSA Voice** | Botón **"Ayuda por voz"** en todas las páginas: lee respuestas, resultados, cada página y los controles a los que se llega con Tab, para personas con baja visión. Dictado y lectura en voz alta con la Web Speech API del navegador (es-CL), con **consentimiento informado** antes del primer uso del micrófono (revocable). El micrófono se apaga solo en los pasos sensibles (inicio de sesión y pago). | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | **PAUSA Access** | 5 perfiles combinables, tamaño de texto, alto contraste, fuente legible, botones grandes, menos movimiento, alertas visuales, atajos de teclado. | [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) |
 | **PAUSA Guía** | Guía flotante con Document Picture-in-Picture (Chrome/Edge de escritorio) y alternativas cuando no está disponible: panel dentro de PAUSA, página `/guia` y ventana aparte sincronizada. 8 etapas de compra y ayuda contextual. | [docs/FLOATING_GUIDE.md](docs/FLOATING_GUIDE.md) |
 | **PAUSA Protect** | Analizador de mensajes y enlaces con reglas (pago fuera de la tienda, cuentas personales, códigos SMS, urgencia, dominios parecidos, etc.), **revisión del dominio de destino antes de abrir una tienda**, lecciones breves y escenarios de práctica. | [docs/SECURITY.md](docs/SECURITY.md) |
-| **Contrato del asistente** | Herramientas validadas con Zod (`searchProducts`, `compareProducts`, `confirmPrice`, `startPurchaseGuide`…) que un agente de voz (ElevenLabs, módulo del otro integrante) puede llamar sobre los datos reales. ElevenLabs **no** está instalado en esta rama. | [docs/INTEGRACION.md](docs/INTEGRACION.md) |
+| **Contrato del asistente** | Herramientas validadas con Zod (`searchProducts`, `compareProducts`, `confirmPrice`, `startPurchaseGuide`…) (18 en total) que un agente de voz puede llamar sobre los datos reales, probadas con un agente simulado. ElevenLabs **no** está instalado: se conectará en la última etapa sin tocar el resto. | [docs/ELEVENLABS.md](docs/ELEVENLABS.md) |
 
 Hay dos modos de búsqueda:
 
-- **Asistido** (`/`): por voz o texto, conversación con reglas, 3 opciones recomendadas con su explicación.
-- **Exploración** (`/explorar`): todos los resultados válidos, filtros por tienda, categoría, precio y características, agrupación del mismo producto entre tiendas.
+- **Asistido** (`/`): por voz o texto, una pregunta a la vez, como máximo 3 opciones recomendadas con su explicación en lenguaje sencillo.
+- **Exploración** (`/explorar`): todos los resultados válidos, filtros por tienda, categoría, precio, características, "solo con precio confirmado" y "ocultar agotados", orden por precio o costo total, y agrupación del mismo producto entre tiendas.
+
+Y dos fuentes de datos, independientes entre sí:
+
+- **Tiendas reales:** Firecrawl, productos reales, resultados progresivos.
+- **Demostración:** catálogo ficticio identificado siempre como tal, sin usar Firecrawl.
+
+Con Firecrawl configurado, un selector en Inicio y en Exploración permite elegir la fuente. Ambas funcionan con el asistente, las recomendaciones, la comparación y la guía.
 
 **VITRINA+** (`/vitrina`) es una tienda de práctica ficticia incluida en PAUSA para mostrar la guía de compra completa sin tocar comercios reales.
 
@@ -68,12 +75,17 @@ La clave **solo** vive en el backend. Nunca la pongas en el frontend ni uses el 
 | --- | --- |
 | `npm run dev` | Backend + frontend en modo desarrollo |
 | `npm test` | Pruebas unitarias y de integración (shared, backend, frontend) con Vitest |
-| `npm run test:e2e` | Pruebas end-to-end con Playwright en Chrome (levanta `npm run dev` si no está corriendo) |
+| `npm run test:e2e` | Pruebas end-to-end con Playwright en Chrome (levanta `npm run dev` si no está corriendo). En macOS, si la pantalla se apaga Chrome deja de dibujar y las pruebas se cuelgan: usar `caffeinate -d npm run test:e2e`. Un `npm run dev` que lleva muchas horas abierto también puede volverlas lentas: reiniciarlo |
 | `npm run typecheck` | Verificación de tipos de los tres paquetes |
 | `npm run build` | Compila el frontend |
 | `npm run check:secrets` | Revisa que no haya claves ni archivos `.env` versionados |
 | `npm run smoke:firecrawl -w backend` | Prueba manual contra Firecrawl real (consume créditos; requiere clave) |
 | `npm run sample:firecrawl -w backend -- salida.json "consulta"…` | Guarda una muestra real en JSON para verificarla a mano (consume créditos) |
+| `npm run flow:firecrawl -w backend -- salida.json "consulta"…` | Flujo real completo: búsqueda, ranking y verificación automática, con tiempos por etapa y por tienda (consume créditos) |
+| `npm run check:pip` | Prueba real de la guía flotante (Document PiP) en Chrome con ventana visible; requiere `npm run dev` en modo demostración |
+| `npm run check:voice -- chrome voz.wav` | Diagnóstico real del reconocimiento de voz en Chrome o Brave con audio real (ver docs/ACCESSIBILITY.md §4.1) |
+| `npm run brand:audit` | Lista las menciones del nombre comercial fuera de `shared/src/brand.ts` (preparación del cambio de nombre; solo lee) |
+| `npm run agent:tools -w shared` | Imprime las 18 herramientas (nombre, descripción, JSON Schema) y las reglas de datos para configurar el agente de voz |
 
 ## Estructura
 
@@ -93,42 +105,44 @@ scripts/    Revisión de credenciales.
 | GET | `/api/health` | Estado, si el modo demostración está activo, si hay clave configurada (nunca la clave) y límites de consumo |
 | POST | `/api/products/search` | Búsqueda completa en una respuesta |
 | POST | `/api/products/search/stream` | La misma búsqueda, entregada de a poco (NDJSON): eventos `status`, `planned` (tiendas a revisar), `product`, `source` (resultado de cada tienda), `done` |
-| POST | `/api/products/verify-price` | Confirma el precio en la ficha de un comercio conocido (1 crédito; solo búsqueda real; no es un proxy) |
+| POST | `/api/products/verify-price` | Confirma el precio en la ficha de un comercio conocido (1 crédito, 0 si la ficha se leyó en la búsqueda; solo búsqueda real; no es un proxy). Devuelve también título, marca, modelo y vendedor de la ficha, y si la ficha existe |
 | GET | `/api/demo/products/:id` | Producto del catálogo demostrativo (para VITRINA+) |
 | GET | `/api/guides` | Lista de guías disponibles |
 | GET | `/api/guides/:retailerId` | Guía de un comercio (o la guía general) |
 | POST | `/api/protect/analyze` | Analiza un texto o enlace. **Nunca visita el enlace.** |
 
-## Estado de las pruebas (2026-12-02)
+## Estado de las pruebas (2026-12-03)
 
 | Suite | Resultado |
 | --- | --- |
-| shared (Vitest) | 56 pruebas, todas pasan |
-| backend (Vitest + Supertest) | 67 pruebas, todas pasan (Firecrawl simulado) |
-| frontend (Vitest + Testing Library) | 51 pruebas, todas pasan |
-| e2e (Playwright, Chrome de escritorio + vista celular) | 12 pruebas, todas pasan en modo demostración; incluye axe-core (WCAG A/AA) en 10 pantallas, en vista estándar y con alto contraste + texto muy grande |
-| Firecrawl real | 8 consultas de 6 categorías y **verificación de 18 fichas**: 15 precios correctos tal como se extrajeron, 2 errores de lectura corregidos (precio por litro), 1 lista desactualizada de la tienda (ahora detectable con "Confirmar precio"). Vestuario no da resultados útiles. Detalle en [docs/FIRECRAWL.md](docs/FIRECRAWL.md#6-pruebas-reales-2026-12-02) |
+| shared (Vitest) | 76 pruebas, todas pasan (incluye tipos de producto según la intención, precios anormalmente bajos y el planificador de verificación anticipada) |
+| backend (Vitest + Supertest) | 90 pruebas, todas pasan (Firecrawl simulado; incluye búsqueda rápida y ampliada, límite global, caché al ampliar, cancelación, límite de solicitudes de Firecrawl, registro de rendimiento por tienda y títulos reales de las grandes cadenas) |
+| frontend (Vitest + Testing Library) | 74 pruebas, todas pasan; incluye las 18 herramientas con un agente de voz simulado, el reconocimiento de voz simulado, la ayuda por voz con síntesis simulada (cola sin repeticiones) y los resultados progresivos (verificación anticipada, lista estable, sin consultas duplicadas) |
+| e2e (Playwright, Chrome de escritorio + vista celular) | 18 pruebas (incluye la ayuda por voz con teclado), todas pasan en modo demostración. Incluye axe-core (WCAG A/AA) en 11 pantallas y en el diálogo de consentimiento de voz, en vista estándar y con alto contraste + texto muy grande; también reducir movimiento y el menú en celular |
+| Firecrawl real | **Búsqueda rápida (2026-12-03):** búsqueda completa en 24–32 s (antes 81–94 s) y primera recomendación a los 45 s (antes ≈ 120–129 s), sin accesorios entre las 3 primeras; la ampliada agrega Lider y Hites ([detalle](docs/FIRECRAWL.md#67-búsqueda-rápida-y-resultados-progresivos-2026-12-03)). **Grandes cadenas:** "televisor" 8/8 cadenas y 48 productos; "lavadora" 7/8; "celular" 5/7; "zapatillas de hombre" 4/4. Lider tarda 60 s o más ([detalle](docs/FIRECRAWL.md#66-búsqueda-directa-en-las-grandes-cadenas-2026-12-03)). Primera etapa: 8 consultas y **verificación de 18 fichas** ([detalle](docs/FIRECRAWL.md#6-pruebas-reales-2026-12-02)). Segunda etapa: **6 flujos completos con verificación automática** y tiempos por tienda ([detalle](docs/FIRECRAWL.md#65-flujo-completo-con-verificación-automática-segunda-etapa-2026-12-02)). Vestuario sigue dando pocos resultados útiles |
+| Guía flotante (Document PiP) | Probada en Chrome 158 de escritorio con ventana visible (`npm run check:pip`, manejada por Playwright) |
 | `typecheck`, `build`, `check:secrets` | Sin errores |
 
 **Pendiente de prueba real** (no se afirma que funcione hasta probarlo):
 
 - **Firecrawl real**: probado y verificado con una muestra, pero vestuario no funciona bien y los precios con condición (tarjeta de la tienda) no se revisaron en una sesión manual con navegador (ver [docs/FIRECRAWL.md](docs/FIRECRAWL.md)).
-- **Integración con ElevenLabs**: el contrato y las herramientas están listos y probados con datos simulados; la conversación real con el agente no se ha probado (ver [docs/INTEGRACION.md](docs/INTEGRACION.md)).
-- **Document Picture-in-Picture** en Chrome con ventana visible: las pruebas automáticas cubren la alternativa (panel dentro de PAUSA).
-- Lectores de pantalla (NVDA, VoiceOver, TalkBack) y una **auditoría WCAG** formal: no se han hecho. PAUSA no declara cumplimiento WCAG.
+- **Integración con ElevenLabs**: postergada a la última etapa. El contrato y las 18 herramientas están listos y probados con un agente simulado; la conversación real no se ha probado ni se confirmó el ID de la voz "Javiera" (ver [docs/ELEVENLABS.md](docs/ELEVENLABS.md)).
+- **Document Picture-in-Picture**: probado de forma automatizada con ventana visible, no con una persona ni con lector de pantalla; en tiendas reales PAUSA no ve ni controla la página.
+- Lectores de pantalla (NVDA, VoiceOver, TalkBack) y una **auditoría WCAG** formal: no se han hecho (hay un protocolo de VoiceOver preparado). PAUSA no declara cumplimiento WCAG.
+- **Ley 21.719** (vigente desde el 15 de octubre de 2027, según la Ley 21.855): PAUSA se diseñó anticipadamente considerando sus exigencias, pero no tiene revisión legal ni certificación y no declara cumplimiento (ver [docs/SECURITY.md](docs/SECURITY.md)).
 - Pruebas con personas mayores y personas con discapacidad: ver [docs/MEDICION_IMPACTO.md](docs/MEDICION_IMPACTO.md).
 
 ## Documentación
 
-- [docs/PLAN.md](docs/PLAN.md): arquitectura, decisiones y fases
 - [docs/FIRECRAWL.md](docs/FIRECRAWL.md): búsqueda real, créditos y errores
 - [docs/FLOATING_GUIDE.md](docs/FLOATING_GUIDE.md): guía flotante y guías por comercio
 - [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): accesibilidad y voz
 - [docs/SECURITY.md](docs/SECURITY.md): seguridad, privacidad y PAUSA Protect
-- [docs/DEMO.md](docs/DEMO.md): guion de la demostración y plan de respaldo
-- [docs/INTEGRACION.md](docs/INTEGRACION.md): contratos entre buscador, interfaz, asistente de voz y guía; diferencias con la rama del equipo
+- [docs/DEMO.md](docs/DEMO.md): dos recorridos de demostración (productos reales y respaldo ficticio)
+- [docs/ELEVENLABS.md](docs/ELEVENLABS.md): guía de integración del agente de voz (rama `feature/elevenlabs`, última etapa)
+- [docs/VALIDACION_MANUAL.md](docs/VALIDACION_MANUAL.md): pruebas manuales paso a paso (aún no realizadas)
+- `/privacidad` (en la aplicación): política de privacidad del prototipo
 - [docs/MEDICION_IMPACTO.md](docs/MEDICION_IMPACTO.md): cómo mediremos el impacto
-- [docs/DECLARACION_IA.md](docs/DECLARACION_IA.md): uso de inteligencia artificial en el desarrollo
 
 ## Límites honestos del prototipo
 

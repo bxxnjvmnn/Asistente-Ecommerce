@@ -26,6 +26,7 @@ export function StoreProgressList({ compact = false }: { compact?: boolean }) {
           )}
           <span>
             <strong>{pg.merchantName}</strong>: {label(pg)}
+            {pg.durationMs !== null && <span className="text-slate-600"> · {Math.max(1, Math.round(pg.durationMs / 1000))} s</span>}
           </span>
         </li>
       ))}

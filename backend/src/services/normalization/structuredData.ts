@@ -8,6 +8,9 @@ import { parseClp } from './normalizeProduct';
 export interface StructuredProduct {
   name: string | null;
   model: string | null;
+  brand: string | null;
+  /** Vendedor informado en la oferta (marketplaces). */
+  seller: string | null;
   prices: number[];
   availability: 'in_stock' | 'out_of_stock' | 'unknown';
 }
@@ -61,7 +64,9 @@ export function extractStructuredProduct(html: string): StructuredProduct | null
       if (!isType(o, 'Product')) continue;
       const prices = new Set<number>();
       let availability: StructuredProduct['availability'] = 'unknown';
+      let seller: string | null = null;
       for (const off of walk(o.offers)) {
+        if (!seller && off.seller && typeof off.seller === 'object') seller = short((off.seller as Record<string, unknown>).name, 120);
         const currency = short(off.priceCurrency, 8);
         if (currency && currency.toUpperCase() !== 'CLP') continue;
         for (const k of ['price', 'lowPrice'] as const) {
@@ -75,6 +80,8 @@ export function extractStructuredProduct(html: string): StructuredProduct | null
       return {
         name: short(o.name),
         model: short(o.model, 80) ?? short(o.mpn, 80),
+        brand: o.brand && typeof o.brand === 'object' ? short((o.brand as Record<string, unknown>).name, 80) : short(o.brand, 80),
+        seller,
         prices: [...prices].slice(0, 10),
         availability,
       };

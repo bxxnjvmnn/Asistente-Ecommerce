@@ -43,3 +43,27 @@ export function levenshtein(a: string, b: string): number {
   }
   return dp[b.length];
 }
+
+/**
+ * Sinónimos que usan las tiendas en sus títulos (ya en forma de `tokenize`: sin tildes y en singular).
+ * Caso real (2026-12-03): Paris, Ripley, Hites y abc titulan "SMART TV LG 50\"…", nunca "televisor".
+ */
+const SYNONYM_GROUPS: string[][] = [
+  ['televisor', 'televisore', 'tv', 'television', 'tele'],
+  ['celular', 'smartphone', 'telefono', 'iphone'],
+  ['notebook', 'laptop', 'portatil'],
+  ['computador', 'pc', 'notebook', 'desktop'],
+  ['refrigerador', 'refri', 'refrigeradora', 'frigorifico', 'nevera'],
+  ['audifono', 'auricular'],
+  ['zapatilla', 'sneaker'],
+  ['polera', 'camiseta'],
+  ['parka', 'chaqueta', 'casaca'],
+  ['impresora', 'multifuncional'],
+];
+const SYNONYMS = new Map<string, Set<string>>();
+for (const g of SYNONYM_GROUPS) for (const w of g) SYNONYMS.set(w, new Set([...(SYNONYMS.get(w) ?? []), ...g]));
+
+/** ¿La palabra `w` del título corresponde a la palabra buscada `x` (igual o sinónimo)? Ambas ya pasadas por `tokenize`. */
+export function sameTerm(x: string, w: string): boolean {
+  return w === x || Boolean(SYNONYMS.get(x)?.has(w));
+}

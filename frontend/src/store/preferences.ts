@@ -35,6 +35,8 @@ export interface Preferences {
   voiceURI: string | null;
   preferHomeDelivery: boolean;
   profileChosen: boolean;
+  /** La persona leyó y aceptó cómo funciona el dictado por voz (se puede retirar). */
+  voiceConsent: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -60,6 +62,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   voiceURI: null,
   preferHomeDelivery: false,
   profileChosen: false,
+  voiceConsent: false,
 };
 
 export type ProfileId = 'see' | 'understand' | 'noHearing' | 'lessTyping' | 'stepByStep';
@@ -69,7 +72,7 @@ export const PROFILES: { id: ProfileId; title: string; description: string; appl
   { id: 'see', title: 'Ver con mayor facilidad', description: 'Letras más grandes, alto contraste, botones grandes y lectura en voz alta.', apply: { fontScale: 1.25, highContrast: true, largeButtons: true, readAloud: true, readableFont: true } },
   { id: 'understand', title: 'Comprender mejor las instrucciones', description: 'Lenguaje sencillo, una instrucción a la vez, menos opciones, repetición y ejemplos breves.', apply: { simpleLanguage: true, oneStepAtATime: true, fewerOptions: true, repeatInstructions: true, briefExamples: true } },
   { id: 'noHearing', title: 'Utilizar sin escuchar', description: 'Todo por escrito: transcripciones, instrucciones escritas y alertas visuales.', apply: { transcripts: true, visualAlerts: true, readAloud: false } },
-  { id: 'lessTyping', title: 'Utilizar sin escribir demasiado', description: 'Búsqueda por voz, botones de acceso rápido y atajos de teclado.', apply: { voiceSearch: true, quickButtons: true, keyboardShortcuts: true } },
+  { id: 'lessTyping', title: 'Utilizar sin escribir demasiado', description: 'Buscar hablando (micrófono), botones de acceso rápido y atajos de teclado.', apply: { voiceSearch: true, quickButtons: true, keyboardShortcuts: true } },
   { id: 'stepByStep', title: 'Recibir acompañamiento paso a paso', description: 'Instrucciones en orden, indicador de progreso, confirmaciones y opción de regresar.', apply: { stepByStep: true, confirmations: true, oneStepAtATime: true } },
 ];
 

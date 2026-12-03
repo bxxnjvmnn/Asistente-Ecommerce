@@ -1,4 +1,7 @@
-import { analyzeRisk, formatCLP, rankProducts, type RankedProduct, type RiskAnalysis } from '@pausa/shared';
+import { analyzeRisk, formatCLP, type RankedProduct, type RiskAnalysis } from '@pausa/shared';
+import { displayOrder, newerThanPinned, rankFrom } from '../recommendations/useRanked';
+import { waitFirstRecommendation } from './firstRecommendation';
+import { ensureAutoVerify, verificationSummary } from '../verification/autoVerify';
 import { create } from 'zustand';
 import { useAnnouncer } from '../../store/announcer';
 import { useCompare } from '../../store/compare';
@@ -34,13 +37,29 @@ export function initialVisibleCount(): number {
 }
 
 export function currentRanked(): RankedProduct[] {
-  const { products, criteria } = useSearch.getState();
-  if (!criteria) return [];
-  return rankProducts(products, { query: criteria.productTerm, budgetMax: criteria.budgetMax, requiredFeatures: criteria.requiredFeatures, preferences: criteria.preferences });
+  return rankFrom(useSearch.getState());
+}
+
+/** Orden que ve la persona: las recomendaciones ya presentadas primero (no cambian sin aviso). */
+export function displayedRanked(): RankedProduct[] {
+  return displayOrder(currentRanked(), useSearch.getState().pinnedIds);
 }
 
 function visibleRanked(): RankedProduct[] {
-  return currentRanked().slice(0, useSearch.getState().visibleCount);
+  return displayedRanked().slice(0, useSearch.getState().visibleCount);
+}
+
+function joinEs(items: string[]): string {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`;
+}
+
+function priceText(r: RankedProduct): string {
+  return r.product.price !== null ? formatCLP(r.product.price) : 'sin precio informado';
+}
+
+/** Tiendas que la búsqueda rápida dejó para la ampliada (o que no alcanzaron a responder). */
+function deferredStores(): string[] {
+  return [...new Set(useSearch.getState().sources.filter((x) => x.deferred).map((x) => x.merchantName))];
 }
 
 export const useAssistant = create<AssistantState>()((set, get) => {
@@ -48,6 +67,29 @@ export const useAssistant = create<AssistantState>()((set, get) => {
     set((s) => ({ messages: [...s.messages, { id: nextId++, role: 'pausa', text, ...extra }] }));
     useAnnouncer.getState().say(text);
     announce(text);
+  }
+
+  /** Cuando terminan las tiendas que faltaban: informa si apareció algo mejor, sin cambiar la lista. */
+  async function followUp(searchId: number, runP: Promise<void>) {
+    await runP;
+    if (useSearch.getState().searchId !== searchId || useSearch.getState().status === 'error') return;
+    await ensureAutoVerify();
+    const st = useSearch.getState();
+    if (st.searchId !== searchId) return;
+    const pinned = st.pinnedIds ?? [];
+    const ranked = currentRanked();
+    const dropped = pinned.map((id) => ranked.find((x) => x.product.id === id)).filter((x): x is RankedProduct => Boolean(x?.excludedReason));
+    const newer = newerThanPinned(ranked, pinned, pinned.length);
+    const deferred = deferredStores();
+    const parts = [`Terminé de revisar las tiendas.`];
+    if (dropped.length) parts.push(`Quité ${dropped.length === 1 ? 'una opción' : `${dropped.length} opciones`} de tu lista: ${dropped[0].excludedReason}`);
+    if (newer.length)
+      parts.push(
+        `Apareció ${newer.length === 1 ? 'una alternativa que podría' : `${newer.length} alternativas que podrían`} convenirte más, por ejemplo ${newer[0].product.title}, ${priceText(newer[0])}, en ${newer[0].product.merchant.name}. Tu lista no cambió: usa «Ver alternativas actualizadas» si quieres verla.`,
+      );
+    else if (!dropped.length) parts.push('Las opciones que te mostré siguen siendo las más adecuadas.');
+    if (deferred.length) parts.push(`No alcancé a consultar ${joinEs(deferred)}; puedes ampliar la búsqueda para incluirlas.`);
+    pausaSays(parts.join(' '));
   }
 
   return {
@@ -85,26 +127,48 @@ export const useAssistant = create<AssistantState>()((set, get) => {
         switch (a.type) {
           case 'search': {
             useSearch.getState().setVisible(initialVisibleCount());
-            await useSearch.getState().run({ query: a.query, budgetMax: a.budgetMax, preferences: a.preferences });
-            const st = useSearch.getState();
-            if (st.status === 'error') {
+            const runP = useSearch.getState().run({ query: a.query, budgetMax: a.budgetMax, preferences: a.preferences });
+            const searchId = useSearch.getState().searchId;
+            void ensureAutoVerify();
+            // No se espera a todas las tiendas: la primera recomendación sale apenas las mejores fichas están revisadas.
+            const outcome = await waitFirstRecommendation(searchId);
+            if (outcome === 'superseded') break;
+            let st = useSearch.getState();
+            if (outcome === 'error' || st.status === 'error') {
               pausaSays(st.error?.demoAvailable ? `${st.error.message} Si quieres, puedes probar el modo demostración con productos ficticios.` : st.error?.message ?? 'Ocurrió un problema con la búsqueda.');
               set({ quickReplies: [] });
               break;
+            }
+            if (currentRanked().length === 0 && st.status === 'loading') {
+              await runP;
+              st = useSearch.getState();
+              if (st.searchId !== searchId) break;
             }
             const ranked = currentRanked();
             if (ranked.length === 0) {
               pausaSays(`No encontré productos para “${st.criteria?.productTerm ?? a.query}”. Prueba con otras palabras o elige una categoría.`);
               break;
             }
+            const loading = st.status === 'loading';
             const recommendable = ranked.filter((x) => !x.excludedReason);
             const k = Math.min(st.visibleCount, ranked.length);
-            const first = ranked[0];
+            const real = ranked.some((x) => x.product.sourceType === 'firecrawl');
             const budgetText = st.criteria?.budgetMax ? ` ${recommendable.length} dentro de tu presupuesto de ${formatCLP(st.criteria.budgetMax)}.` : '';
+            const intro = `${loading ? 'Llevo' : 'Encontré'} ${ranked.length} ${ranked.length === 1 ? 'opción' : 'opciones'}${st.mode === 'demo' ? ' de demostración' : ''}.${budgetText}`;
+            const verified = real ? verificationSummary(ranked) : null;
+            const pending = st.progress.filter((p) => p.state === 'pending').map((p) => p.merchantName);
+            const first = ranked[0];
+            // Lo presentado queda fijo: si después llega algo mejor, se ofrece sin reemplazarlo.
+            useSearch.getState().setPinned(ranked.slice(0, k).map((x) => x.product.id));
+            const deferred = !loading ? deferredStores() : [];
             pausaSays(
-              `Encontré ${ranked.length} ${ranked.length === 1 ? 'opción' : 'opciones'}${st.mode === 'demo' ? ' de demostración' : ''}.${budgetText} Te muestro ${k === 1 ? 'la más adecuada' : `las ${k} más adecuadas`}. La opción 1 es ${first.product.title}, ${first.product.price !== null ? formatCLP(first.product.price) : 'sin precio informado'}, en ${first.product.merchant.name}. ${first.explanation}`,
+              `${intro} Te muestro ${k === 1 ? 'la más adecuada' : `las ${k} más adecuadas`}${loading ? ' hasta ahora' : ''}. ${verified ? `${verified} ` : ''}` +
+                (loading && pending.length ? `Todavía estoy consultando ${joinEs(pending)}: si aparece una opción mejor, te aviso sin cambiar lo que elijas. ` : '') +
+                `La opción 1 es ${first.product.title}, ${priceText(first)}, en ${first.product.merchant.name}. ${first.explanation}` +
+                (deferred.length ? ` No consulté ${joinEs(deferred)}, que tardan más; puedes ampliar la búsqueda para incluirlas.` : ''),
             );
             if (usePreferences.getState().quickButtons) set({ quickReplies: ['¿Cuál es más económica?', '¿Cuál es más fácil de usar?', 'Quiero la primera', 'Mostrar más alternativas'] });
+            if (loading) void followUp(searchId, runP);
             break;
           }
           case 'set_budget':

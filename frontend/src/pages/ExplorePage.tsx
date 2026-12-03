@@ -6,11 +6,14 @@ import { ProductCard } from '../features/search/ProductCard';
 import { useRanked } from '../features/recommendations/useRanked';
 import { MicButton } from '../features/voice/VoiceControls';
 import { StoreProgressList } from '../features/search/StoreProgressList';
+import { SourceSwitch } from '../features/search/SourceSwitch';
+import { ExtendSearchButton, ScopeSwitch } from '../features/search/ExtendSearch';
+import { AutoVerifyStatus } from '../features/verification/AutoVerifyStatus';
 import { usePreferences } from '../store/preferences';
 import { useSearch } from '../store/search';
 import { useUi } from '../store/ui';
 
-type Sort = 'recommended' | 'price_asc' | 'price_desc';
+type Sort = 'recommended' | 'price_asc' | 'price_desc' | 'total_asc';
 const FEATURE_OPTIONS = ['botones físicos', 'letras grandes'];
 
 /** Modo exploración: todos los resultados válidos, con filtros que no gastan créditos. */
@@ -26,6 +29,8 @@ export function ExplorePage() {
   const [priceMax, setPriceMax] = useState('');
   const [features, setFeatures] = useState<string[]>([]);
   const [freeShipping, setFreeShipping] = useState(false);
+  const [onlyConfirmed, setOnlyConfirmed] = useState(false);
+  const [hideUnavailable, setHideUnavailable] = useState(true);
   const [includeUnknown, setIncludeUnknown] = useState(true);
   const [sort, setSort] = useState<Sort>('recommended');
   const [grouped, setGrouped] = useState(false);
@@ -48,11 +53,16 @@ export function ExplorePage() {
         .filter((p) => !freeShipping || p.shippingCost === 0)
         .map((p) => p.id),
     );
-    const list = ranked.filter((r) => allowed.has(r.product.id));
+    const list = ranked
+      .filter((r) => allowed.has(r.product.id))
+      .filter((r) => !onlyConfirmed || r.verification?.state === 'confirmed' || r.verification?.state === 'price_updated')
+      .filter((r) => !hideUnavailable || (r.product.availability !== 'out_of_stock' && r.verification?.state !== 'other_product' && r.verification?.state !== 'page_missing'));
     if (sort === 'recommended') return list;
+    // Total = precio + despacho, solo si ambos se conocen; los demás quedan al final (nunca se estiman).
+    if (sort === 'total_asc') return [...list].sort((a, b) => (a.totalCost ?? Infinity) - (b.totalCost ?? Infinity));
     const byId = new Map(list.map((r) => [r.product.id, r]));
     return sortByPrice(list.map((r) => r.product), sort === 'price_asc' ? 'asc' : 'desc').map((p) => byId.get(p.id)!);
-  }, [ranked, products, merchants, categories, priceMin, priceMax, features, freeShipping, includeUnknown, sort]);
+  }, [ranked, products, merchants, categories, priceMin, priceMax, features, freeShipping, includeUnknown, sort, onlyConfirmed, hideUnavailable]);
 
   const groups = useMemo(() => groupSameProduct(filtered.map((r) => r.product)).filter((g) => g.merchantCount > 1), [filtered]);
 
@@ -69,8 +79,9 @@ export function ExplorePage() {
   return (
     <div className="space-y-6">
       <header className="space-y-2">
-        <h1 className="text-3xl font-extrabold text-petrol">Explorar productos</h1>
-        <p className="text-slate-700">Busca en varias tiendas y revisa todos los resultados con filtros. Si prefieres que PAUSA te recomiende, usa el modo asistido en Inicio.</p>
+        <p className="inline-flex items-center gap-2 rounded-full bg-teal-light/25 px-3 py-1 text-sm font-semibold text-petrol">Modo exploración</p>
+        <h1 className="text-3xl font-extrabold tracking-tight text-petrol sm:text-4xl">Explorar productos</h1>
+        <p className="max-w-3xl text-slate-700">Todos los resultados válidos de varias tiendas, con filtros, orden y comparación del mismo producto entre comercios. Los filtros no hacen una búsqueda nueva. Si prefieres que PAUSA te guíe, usa el modo asistido.</p>
       </header>
 
       <form
@@ -99,13 +110,19 @@ export function ExplorePage() {
           <Search aria-hidden className="h-5 w-5" /> Buscar
         </button>
       </form>
+      <div className="flex flex-wrap items-center gap-3">
+        <SourceSwitch />
+        <ScopeSwitch />
+      </div>
+      {status !== 'idle' && <AutoVerifyStatus />}
+      <ExtendSearchButton />
 
       {status === 'idle' && (
         <section aria-labelledby="catalogo-titulo">
           <h2 id="catalogo-titulo" className="text-xl font-bold text-petrol">
             Catálogo por categoría
           </h2>
-          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <ul className="mt-3 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
             {CATEGORIES.filter((c) => c.sampleQuery).map((c) => (
               <li key={c.id}>
                 <button
@@ -191,6 +208,17 @@ export function ExplorePage() {
                   Despacho gratis informado
                 </label>
               </fieldset>
+              <fieldset>
+                <legend className="label">Confirmación</legend>
+                <label className="flex min-h-11 items-center gap-3">
+                  <input type="checkbox" className="h-5 w-5 accent-teal-dark" checked={onlyConfirmed} onChange={(e) => setOnlyConfirmed(e.target.checked)} />
+                  Solo con precio confirmado en la ficha
+                </label>
+                <label className="flex min-h-11 items-center gap-3">
+                  <input type="checkbox" className="h-5 w-5 accent-teal-dark" checked={hideUnavailable} onChange={(e) => setHideUnavailable(e.target.checked)} />
+                  Ocultar agotados y otras variantes
+                </label>
+              </fieldset>
             </div>
           </aside>
 
@@ -206,6 +234,7 @@ export function ExplorePage() {
                     <option value="recommended">Recomendado</option>
                     <option value="price_asc">Menor precio</option>
                     <option value="price_desc">Mayor precio</option>
+                    <option value="total_asc">Menor total con despacho (si se conoce)</option>
                   </select>
                 </label>
                 <button type="button" className="btn-secondary" aria-pressed={grouped} onClick={() => setGrouped((g) => !g)}>
@@ -265,7 +294,7 @@ export function ExplorePage() {
                 <p className="card p-4">No encontramos el mismo modelo en más de una tienda en estos resultados. Solo agrupamos cuando coinciden identificadores verificables (marca y código de modelo, o línea y capacidad) y no hay diferencias de variante como color, tamaño o capacidad.</p>
               )
             ) : filtered.length ? (
-              <ol className="grid list-none gap-5 md:grid-cols-2 xl:grid-cols-3">
+              <ol className="grid list-none gap-5 sm:grid-cols-2">
                 {filtered.map((r, i) => (
                   <li key={r.product.id}>
                     <ProductCard ranked={r} position={i + 1} showReason={!prefs.simpleLanguage || i < 3} />

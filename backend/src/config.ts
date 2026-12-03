@@ -26,7 +26,16 @@ const EnvSchema = z.object({
   FIRECRAWL_MAX_RETRIES: int(1, 0, 3),
   FIRECRAWL_PRODUCT_FORMAT: bool,
   SEARCH_RATE_LIMIT_PER_MINUTE: int(12, 1, 600),
+  AUTO_VERIFY_TOP: int(3, 0, 5),
+  FIRECRAWL_MAX_AGE_MS: int(600_000, 0, 172_800_000),
   FIRECRAWL_BASE_URL: z.string().url().default('https://api.firecrawl.dev'),
+  RETAIL_SEARCH: bool,
+  RETAIL_SEARCH_LIMIT: int(8, 1, 8),
+  RETAIL_CONCURRENCY: int(4, 1, 8),
+  RETAIL_TIMEOUT_MS: int(35_000, 5_000, 120_000),
+  RETAIL_EXTENDED_TIMEOUT_MS: int(65_000, 5_000, 120_000),
+  SEARCH_DEADLINE_MS: int(40_000, 5_000, 180_000),
+  SEARCH_EXTENDED_DEADLINE_MS: int(80_000, 5_000, 180_000),
 });
 
 export interface AppConfig {
@@ -44,6 +53,21 @@ export interface AppConfig {
   useProductFormat: boolean;
   firecrawlBaseUrl: string;
   searchRateLimitPerMinute: number;
+  /** Cuántas de las mejores alternativas se confirman automáticamente en su ficha (1 crédito c/u, con caché). */
+  autoVerifyTop: number;
+  /** Antigüedad máxima aceptada de la copia de Firecrawl para listas (ms). Las confirmaciones piden la página al día. */
+  firecrawlMaxAgeMs: number;
+  /** Buscar directamente en el buscador interno de las grandes cadenas (shared/src/retailSearch.ts). */
+  retailSearch: boolean;
+  retailSearchLimit: number;
+  retailConcurrency: number;
+  /** Tiempo por tienda en la búsqueda rápida (Lider y Hites suelen tardar más y quedan para la ampliada). */
+  retailTimeoutMs: number;
+  /** Tiempo por tienda en la búsqueda ampliada. */
+  retailExtendedTimeoutMs: number;
+  /** Límite total de una búsqueda (rápida / ampliada): lo que no termina a tiempo se informa como pendiente. */
+  searchDeadlineMs: number;
+  searchExtendedDeadlineMs: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -63,5 +87,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     useProductFormat: e.FIRECRAWL_PRODUCT_FORMAT ?? true,
     firecrawlBaseUrl: e.FIRECRAWL_BASE_URL.replace(/\/$/, ''),
     searchRateLimitPerMinute: e.SEARCH_RATE_LIMIT_PER_MINUTE,
+    autoVerifyTop: e.AUTO_VERIFY_TOP,
+    firecrawlMaxAgeMs: e.FIRECRAWL_MAX_AGE_MS,
+    retailSearch: e.RETAIL_SEARCH ?? true,
+    retailSearchLimit: e.RETAIL_SEARCH_LIMIT,
+    retailConcurrency: e.RETAIL_CONCURRENCY,
+    retailTimeoutMs: e.RETAIL_TIMEOUT_MS,
+    retailExtendedTimeoutMs: e.RETAIL_EXTENDED_TIMEOUT_MS,
+    searchDeadlineMs: e.SEARCH_DEADLINE_MS,
+    searchExtendedDeadlineMs: e.SEARCH_EXTENDED_DEADLINE_MS,
   };
 }

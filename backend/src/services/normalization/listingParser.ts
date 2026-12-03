@@ -1,4 +1,4 @@
-import { normalizeText, registrableDomain, tokenize, type PriceCondition } from '@pausa/shared';
+import { classifyListing, normalizeText, registrableDomain, sameTerm, tokenize, type PriceCondition } from '@pausa/shared';
 import { toPlainText } from '../../security/sanitize';
 import { safeUrlOrNull } from '../../security/urlSafety';
 import { parseClp } from './normalizeProduct';
@@ -40,7 +40,9 @@ const LINK_RE = new RegExp(String.raw`\[([^\]]*)\]` + DEST, 'g');
 const FIRST_IMAGE_RE = new RegExp(String.raw`!\[([^\]]{2,200})\]\(((?:[^()\s]|\([^()\s]*\))+)\)`);
 const ORIGINAL_LABEL = /(costaba|normal|antes|precio original|precio lista|precio referencia)\s*:?\s*$/i;
 const CARD_LABEL = /(tarjeta|\bcmr\b|cencosud|exclusiv|con tc\b|precio ripley)/i;
-const SKIP_PRICE_LINE = /(despacho|env[ií]o|cuota|mensual|sobre \$|desde \$|por compras|ahorra|puedes (llevar|agregar)|adicional|precio (por|x) (kilo|kg|litro|lt|unidad|un|metro)|valor (por|x) (kilo|kg|litro|lt|unidad))/i;
+const SKIP_PRICE_LINE = /(despacho|env[ií]o|cuota|mensual|sobre \$|desde \$|hasta \$|menos de \$|m[aá]s de \$|entre \$|por compras|ahorra|puedes (llevar|agregar)|adicional|precio (por|x) (kilo|kg|litro|lt|unidad|un|metro)|valor (por|x) (kilo|kg|litro|lt|unidad))/i;
+/** Rangos de los filtros de precio de la tienda ("$1.000 - $5.000"): no son el precio de un producto. */
+const PRICE_RANGE = /\$\s?[\d.]+\s*(-|–|a)\s*\$\s?[\d.]+/i;
 /** Etiqueta sola en la línea anterior al precio ("Normal" ↵ "$299.990"). */
 const ORIGINAL_ALONE = /^(costaba|normal|antes|precio normal|precio original|precio lista|precio referencia)\s*:?$/i;
 const MAIN_ALONE = /^(internet|oferta|precio internet|precio oferta|ahora|precio)\s*:?$/i;
@@ -135,7 +137,7 @@ export function pricesFromCard(lines: string[]): ParsedPrices {
   const card: { value: number; label: string }[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (SKIP_PRICE_LINE.test(line)) continue;
+    if (SKIP_PRICE_LINE.test(line) || PRICE_RANGE.test(line)) continue;
     const prev = (lines[i - 1] ?? '').trim();
     for (const m of line.matchAll(PRICE_RE)) {
       const value = parseClp(m[1]);
@@ -295,10 +297,16 @@ export function countProductLinks(md: string, pageUrl: string): number {
   return set.size;
 }
 
-/** Relevancia de un ítem del listado para lo que la persona busca (0–1). */
+
+/** Relevancia de un ítem del listado para lo que la persona busca (0–1). Acepta sinónimos comunes. */
 export function listingRelevance(title: string, term: string): number {
   const termTokens = tokenize(term);
   if (!termTokens.length) return 1;
-  const t = new Set(tokenize(title));
-  return termTokens.filter((x) => t.has(x)).length / termTokens.length;
+  const words = tokenize(title);
+  const matches = sameTerm;
+  const has = (x: string) => words.some((w) => matches(x, w));
+  // Accesorios, repuestos, instalación y productos complementarios: solo si la persona los pidió
+  // (shared/src/productKind.ts). Los reacondicionados se muestran con aviso.
+  if (!classifyListing(title, term).intended) return 0;
+  return termTokens.filter(has).length / termTokens.length;
 }

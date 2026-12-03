@@ -1,3 +1,4 @@
+import { BRAND } from '@pausa/shared';
 import { Ear, Eye, Footprints, Keyboard, Lightbulb, Trash2, Volume2 } from 'lucide-react';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { pickSpanishVoice, speak } from '../features/voice/speech';
@@ -68,7 +69,7 @@ export function AccessibilityPage() {
     <div className="space-y-6">
       <header className="space-y-2">
         <h1 className="text-3xl font-extrabold text-petrol">Accesibilidad</h1>
-        <p className="max-w-3xl text-lg text-slate-700">¿Cómo prefieres utilizar PAUSA? Elige lo que te acomode. No necesitas contarnos ninguna condición de salud. Los cambios se aplican de inmediato y se guardan solo en este navegador.</p>
+        <p className="max-w-3xl text-lg text-slate-700">¿Cómo prefieres utilizar {BRAND.name}? Elige lo que te acomode. No necesitas contarnos ninguna condición de salud. Los cambios se aplican de inmediato y se guardan solo en este navegador.</p>
       </header>
 
       <section aria-labelledby="perfiles" className="card p-5">
@@ -102,7 +103,7 @@ export function AccessibilityPage() {
           <Toggle k="highContrast" label="Alto contraste" />
           <Toggle k="largeButtons" label="Botones grandes" hint="Botones de al menos 56 píxeles y texto de 18 píxeles." />
           <Toggle k="readableFont" label="Letra de alta legibilidad" hint="Usa la tipografía Atkinson Hyperlegible." />
-          <Toggle k="readAloud" label="Leer respuestas en voz alta" />
+          <Toggle k="readAloud" label="Ayuda por voz: leer en voz alta" hint="Lo mismo que el botón «Ayuda por voz» de arriba. Usa la voz del navegador; no usa el micrófono." />
         </Group>
 
         <Group icon={<Lightbulb aria-hidden className="h-6 w-6" />} title="Comprender mejor las instrucciones">
@@ -120,7 +121,8 @@ export function AccessibilityPage() {
         </Group>
 
         <Group icon={<Keyboard aria-hidden className="h-6 w-6" />} title="Utilizar sin escribir demasiado">
-          <Toggle k="voiceSearch" label="Búsqueda por voz" hint="Muestra el botón de micrófono." />
+          <Toggle k="voiceSearch" label="Buscar hablando (micrófono)" hint="Muestra el botón de micrófono para dictar tu búsqueda. Es distinto de la Ayuda por voz, que lee en voz alta." />
+          <Toggle k="voiceConsent" label="Permiso para usar el micrófono" hint="Si lo apagas, PAUSA vuelve a explicarte cómo funciona la voz antes de encender el micrófono." />
           <Toggle k="quickButtons" label="Botones de respuesta rápida" />
           <Toggle k="keyboardShortcuts" label="Atajos de teclado" />
           {prefs.keyboardShortcuts && (
@@ -140,7 +142,7 @@ export function AccessibilityPage() {
           <Toggle k="reduceMotion" label="Reducir animaciones" />
         </Group>
 
-        <Group icon={<Volume2 aria-hidden className="h-6 w-6" />} title="Voz de PAUSA">
+        <Group icon={<Volume2 aria-hidden className="h-6 w-6" />} title={`Voz de ${BRAND.name}`}>
           <label className="block py-3">
             <span className="font-semibold">Velocidad de lectura: {prefs.speechRate.toFixed(2)}×</span>
             <input type="range" min={0.6} max={1.4} step={0.05} value={prefs.speechRate} onChange={(e) => prefs.set({ speechRate: Number(e.target.value) })} className="mt-2 w-full accent-teal-dark" />
@@ -159,7 +161,7 @@ export function AccessibilityPage() {
           ) : (
             <p className="py-2 text-sm text-slate-600">No encontramos voces en español en este dispositivo, o el navegador no permite la lectura en voz alta.</p>
           )}
-          <button type="button" className="btn-secondary mt-2" onClick={() => speak('Hola, soy PAUSA. Así sueno al leer tus resultados.')}>
+          <button type="button" className="btn-secondary mt-2" onClick={() => speak(`Hola, soy ${BRAND.name}. Así sueno al leer tus resultados.`)}>
             <Volume2 aria-hidden className="h-5 w-5" /> Probar voz
           </button>
         </Group>

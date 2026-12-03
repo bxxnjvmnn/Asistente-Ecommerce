@@ -42,7 +42,7 @@ test.describe('Accesibilidad', () => {
       await expect(page.getByRole('dialog')).toBeVisible();
       await axe(page, `diálogo comprar con ayuda (${variant})`);
       await page.keyboard.press('Escape');
-      for (const path of ['/explorar', '/comparar', '/comprar-seguro', '/accesibilidad', '/guia', '/vitrina/carro', '/vitrina/p/demo-001']) {
+      for (const path of ['/explorar', '/comparar', '/comprar-seguro', '/accesibilidad', '/privacidad', '/guia', '/vitrina/carro', '/vitrina/p/demo-001']) {
         await page.goto(path);
         await expect(page.locator('h1').first()).toBeVisible();
         await axe(page, `${path} (${variant})`);
@@ -100,12 +100,78 @@ test.describe('Accesibilidad', () => {
       Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined, configurable: true });
     });
     await page.goto('/');
-    await expect(page.getByRole('button', { name: 'Búsqueda por voz no disponible en este navegador' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Buscar hablando no está disponible en este navegador' })).toBeDisabled();
     await page.getByLabel('Escribe lo que necesitas').fill('Necesito una lavadora hasta 300 mil');
     await page.getByLabel('Escribe lo que necesitas').press('Enter');
     // Todo lo que PAUSA dice queda escrito en la conversación (transcripción).
     await expect(page.getByRole('log').getByText(/Encontré \d+ opciones/)).toBeVisible();
     // Hay una región para lectores de pantalla con los anuncios.
     await expect(page.locator('[aria-live="polite"]').first()).toBeAttached();
+  });
+
+  test('consentimiento de voz: accesible, con alternativa escrita y foco que vuelve al micrófono', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('pausa-preferences', JSON.stringify({ state: { profileChosen: true }, version: 0 }));
+      class FakeRec { start() {} stop() {} abort() {} }
+      Object.defineProperty(window, 'webkitSpeechRecognition', { value: FakeRec, configurable: true });
+    });
+    await page.goto('/');
+    const mic = page.getByRole('button', { name: 'Buscar hablando (micrófono)' });
+    await mic.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Antes de usar el micrófono' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Prefiero escribir/ })).toBeVisible();
+    await axe(page, 'consentimiento de voz');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(mic).toBeFocused();
+  });
+
+  test('reducir movimiento: preferencia del sistema y de PAUSA anulan animaciones y transiciones', async ({ page }) => {
+    // Elemento con transición propia (botones de PAUSA): sin preferencia dura más de 0 s.
+    const dur = () => page.evaluate(() => getComputedStyle(document.querySelector('.btn-primary, .btn-secondary')!).transitionDuration);
+    await page.goto('/accesibilidad');
+    await page.locator('.btn-primary, .btn-secondary').first().waitFor();
+    expect(parseFloat(await dur())).toBeGreaterThan(0.01);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(parseFloat(await dur())).toBeLessThan(0.01);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/accesibilidad');
+    await page.getByRole('switch', { name: /Reducir animaciones/ }).click();
+    await expect(page.locator('html')).toHaveClass(/a11y-reduce-motion/);
+    expect(parseFloat(await dur())).toBeLessThan(0.01);
+  });
+
+  test('resultados y verificación se anuncian en regiones vivas, con texto (no solo color)', async ({ page }) => {
+    await searchDemo(page);
+    const card = page.locator('article').first();
+    // Estado de la ficha siempre escrito en la tarjeta.
+    await expect(card.getByText(/Producto ficticio de demostración|Precio confirmado|Pendiente de confirmación|Precio leído/)).toBeVisible();
+    // La conversación es un registro accesible y hay una región de estado para lectores de pantalla.
+    await expect(page.getByRole('log')).toBeVisible();
+    expect(await page.locator('[aria-live="polite"]').count()).toBeGreaterThan(0);
+  });
+
+  test('ayuda por voz: se activa con el teclado y pide al navegador leer la página y los controles', async ({ page }) => {
+    // Se registra lo que PAUSA envía a la voz de Chrome (no se comprueba el audio; ver VALIDACION_MANUAL §13).
+    await page.addInitScript(() => {
+      const w = window as unknown as { __spoken: string[] };
+      w.__spoken = [];
+      window.speechSynthesis.speak = (u: SpeechSynthesisUtterance) => void w.__spoken.push(u.text);
+    });
+    const spoken = () => page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken);
+    await page.goto('/');
+    const btn = page.getByRole('button', { name: 'Ayuda por voz' });
+    await expect(btn).toHaveAttribute('aria-pressed', 'false');
+    for (let i = 0; i < 6 && !(await btn.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(btn).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(btn).toHaveAttribute('aria-pressed', 'true');
+    expect((await spoken()).at(-1)).toMatch(/^Ayuda por voz activada/);
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await spoken()).at(-1)).toMatch(/ir al inicio.*enlace/);
+    await page.getByRole('link', { name: /Modo exploración/ }).click();
+    await expect.poll(async () => (await spoken()).at(-1)).toMatch(/^Explorar productos\. Todos los resultados válidos/);
   });
 });

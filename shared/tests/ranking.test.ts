@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalKey, cheapestOf, explainDifferences, dedupeProducts, extractModel, filterProducts, groupSameProduct, rankProducts, sortByPrice, type ProductResult } from '../src';
+import { classifyListing, earlyVerificationReady, nextToVerify, topSettled, canonicalKey, cheapestOf, explainDifferences, dedupeProducts, extractModel, filterProducts, groupSameProduct, rankProducts, sortByPrice, type ProductResult } from '../src';
 
 function make(over: Partial<ProductResult> & { id: string; title: string }): ProductResult {
   const base: ProductResult = {
@@ -112,5 +112,110 @@ describe('Diferencias en lenguaje sencillo (solo con datos de las tiendas)', () 
     expect(text).toContain('botones físicos');
     expect(text).toMatch(/supera tu presupuesto/);
     expect(text).not.toMatch(/stock disponible|garantía/);
+  });
+});
+
+describe('Precio anormalmente bajo: revisión adicional, no exclusión', () => {
+  const lavadoras = [
+    make({ id: 'l1', title: 'Lavadora Carga Superior 16 kg', price: 329_990, availability: 'in_stock', sourceType: 'firecrawl' }),
+    make({ id: 'l2', title: 'Lavadora Automática 9 kg', price: 249_990, availability: 'in_stock', sourceType: 'firecrawl' }),
+    make({ id: 'l3', title: 'Lavadora Frontal 10 kg', price: 399_990, availability: 'in_stock', sourceType: 'firecrawl' }),
+    make({ id: 'l4', title: 'Lavadora 12 kg Inverter', price: 289_990, availability: 'in_stock', sourceType: 'firecrawl' }),
+    make({ id: 'x', title: 'Lavadora Mini 3 kg', price: 39_990, availability: 'in_stock', sourceType: 'firecrawl' }),
+  ];
+  const crit = { query: 'lavadora', budgetMax: null, requiredFeatures: [], preferences: {} };
+
+  it('no queda primero, no se presenta como "la más económica", lleva aviso y NO se excluye', () => {
+    const r = rankProducts(lavadoras, crit);
+    expect(r[0].product.id).not.toBe('x');
+    const x = r.find((v) => v.product.id === 'x')!;
+    expect(x.priceOutlier).toBe(true);
+    expect(x.notices.join(' ')).toMatch(/PAUSA revisa su ficha/);
+    expect(x.reasons).not.toContain('es la opción más económica de esta búsqueda');
+    expect(x.excludedReason).toBeNull();
+  });
+
+  it('se pide revisar su ficha además de las 3 mejores; con la ficha confirmada cambia el aviso y sube', () => {
+    const r = rankProducts(lavadoras, crit);
+    const plan = nextToVerify({ ranked: r, attempted: new Set(), outliersAttempted: new Set(), searchDone: true, finishedStores: 5 });
+    expect(plan.ids).toHaveLength(3);
+    expect(plan.outliers).toEqual(['x']);
+    const confirmed = { state: 'confirmed' as const, label: 'Precio confirmado', detail: '', checkedAt: '', pagePrice: 39_990, checks: {} as never };
+    const after = rankProducts(lavadoras, { ...crit, verifications: { x: confirmed } });
+    const x = after.find((v) => v.product.id === 'x')!;
+    expect(x.notices.join(' ')).toMatch(/La ficha de la tienda confirma este precio/);
+    expect(x.score).toBeGreaterThan(r.find((v) => v.product.id === 'x')!.score);
+  });
+
+  it('con pocos precios no se aplica (no hay con qué comparar)', () => {
+    const r = rankProducts(lavadoras.slice(2), crit);
+    expect(r.find((v) => v.product.id === 'x')!.notices).toEqual([]);
+  });
+});
+
+describe('Producto principal, accesorios, repuestos e instalación según la intención', () => {
+  it('casos reales: se excluyen si la persona no los pidió, con el motivo escrito', () => {
+    const items = [
+      make({ id: 'a', title: 'Llave al Muro Lavadora Mossini Plateado', price: 16_990 }),
+      make({ id: 'b', title: 'Instalación de Lavadoras o Secadoras', price: 33_990 }),
+      make({ id: 'c', title: 'Limpia lavadoras 100 gr.', price: 1_890 }),
+      make({ id: 'd', title: 'Lavadora Carga Superior 16 kg', price: 329_990 }),
+    ];
+    const r = rankProducts(items, { query: 'lavadora', budgetMax: null, requiredFeatures: [], preferences: {} });
+    expect(r.find((x) => x.product.id === 'a')).toMatchObject({ kind: 'spare_part', excludedReason: expect.stringMatching(/Parece un repuesto/) });
+    expect(r.find((x) => x.product.id === 'b')).toMatchObject({ kind: 'installation', excludedReason: expect.stringMatching(/servicio de instalación/) });
+    expect(r.find((x) => x.product.id === 'c')).toMatchObject({ kind: 'complementary' });
+    expect(r[0].product.id).toBe('d');
+  });
+
+  it('si la persona busca el repuesto o el soporte, no se descarta', () => {
+    expect(classifyListing('Filtro de pelusas para lavadora LG', 'filtro lavadora')).toMatchObject({ kind: 'main', intended: true });
+    expect(classifyListing('Manguera desagüe lavadora 2 m', 'repuesto lavadora')).toMatchObject({ kind: 'spare_part', intended: true });
+    expect(classifyListing('Soporte TV pared 32-55"', 'soporte tv')).toMatchObject({ intended: true });
+    expect(classifyListing('Instalación de Lavadoras o Secadoras', 'instalación lavadora')).toMatchObject({ intended: true });
+    expect(classifyListing('Manguera desagüe lavadora 2 m', 'lavadora')).toMatchObject({ kind: 'spare_part', intended: false });
+  });
+
+  it('variantes y reacondicionados: se muestran (los reacondicionados con aviso)', () => {
+    expect(classifyListing('Lavadora 9 kg Blanca', 'lavadora')).toMatchObject({ kind: 'main', intended: true });
+    expect(classifyListing('Apple iPhone 13 128gb Reacondicionado', 'celular')).toMatchObject({ kind: 'refurbished', intended: true });
+  });
+});
+
+describe('Verificación anticipada', () => {
+  const tvs = Array.from({ length: 4 }, (_, i) => make({ id: `t${i}`, title: `Smart TV ${40 + i}"`, price: 200_000 + i * 10_000, sourceType: 'firecrawl' }));
+  const crit = { query: 'televisor', budgetMax: null, requiredFeatures: [], preferences: {} };
+
+  it('empieza con 3 alternativas y 2 tiendas terminadas, sin esperar al resto', () => {
+    const r = rankProducts(tvs, crit);
+    expect(earlyVerificationReady({ ranked: r, searchDone: false, finishedStores: 1 })).toBe(false);
+    expect(earlyVerificationReady({ ranked: r.slice(0, 2), searchDone: false, finishedStores: 3 })).toBe(false);
+    expect(earlyVerificationReady({ ranked: r, searchDone: false, finishedStores: 2 })).toBe(true);
+    expect(nextToVerify({ ranked: r, attempted: new Set(), outliersAttempted: new Set(), searchDone: false, finishedStores: 2 }).ids).toEqual(['t0', 't1', 't2']);
+  });
+
+  it('nunca revisa dos veces la misma ficha ni supera el máximo', () => {
+    const r = rankProducts(tvs, crit);
+    const plan = nextToVerify({ ranked: r, attempted: new Set(['t0', 't1', 't2', 'z1', 'z2']), outliersAttempted: new Set(), searchDone: true, finishedStores: 6 });
+    expect(plan.ids).toEqual([]);
+  });
+
+  it('"listas": las 3 mejores revisadas o pendientes; mientras busca, hacen falta 3', () => {
+    const pending = { state: 'pending' as const, label: '', detail: '', checkedAt: '', pagePrice: null, checks: {} as never };
+    const r = rankProducts(tvs, { ...crit, verifications: { t0: pending, t1: pending, t2: pending } });
+    expect(topSettled(r, 3, false)).toBe(true);
+    expect(topSettled(rankProducts(tvs.slice(0, 2), crit), 3, false)).toBe(false);
+  });
+});
+
+describe('Necesidad con sinónimos de las tiendas', () => {
+  it('"Smart TV 55" cuenta como televisor igual que un título que dice "Televisor"', () => {
+    const tvs = [
+      make({ id: 'tv1', title: 'Televisor 50" UHD Caixun', price: 249_990 }),
+      make({ id: 'tv2', title: "LED Smart TV 55'' 4K Samsung", price: 249_990 }),
+    ];
+    const r = rankProducts(tvs, { query: 'televisor', budgetMax: null, requiredFeatures: [], preferences: {} });
+    expect(r.find((x) => x.product.id === 'tv2')!.breakdown.need).toBe(1);
+    expect(r[0].score).toBe(r[1].score);
   });
 });

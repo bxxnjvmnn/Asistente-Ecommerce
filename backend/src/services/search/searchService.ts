@@ -31,7 +31,7 @@ export class SearchService {
     if (hit) {
       emit.status('found', 'Ya encontré algunas opciones');
       for (const p of hit.products) emit.product(p);
-      return { ...hit, query: req.query, cached: true };
+      return { ...hit, query: req.query, cached: true, timings: null };
     }
 
     const provider = mode === 'demo' ? this.opts.demo : this.opts.firecrawl!;
@@ -50,6 +50,8 @@ export class SearchService {
       fetchedAt: new Date().toISOString(),
       incomplete: result.incomplete,
       cached: false,
+      timings: result.timings ?? null,
+      ...(mode === 'firecrawl' ? { scope: req.scope ?? 'quick' } : {}),
     };
     // No se guardan en caché búsquedas incompletas: la próxima podría completarse.
     if (!result.incomplete) this.cache.set(key, response);

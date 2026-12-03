@@ -1,58 +1,20 @@
-import { CATEGORIES, formatCLP } from '@pausa/shared';
-import { ArrowRight, Loader2, Search, Settings2, Square, Telescope } from 'lucide-react';
+import { BRAND, formatCLP } from '@pausa/shared';
+import { ArrowRight, Loader2, Search, Square, Telescope } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { LogoMark } from '../components/Logo';
 import { useAssistant } from '../features/conversation/assistant';
-import { CategoryIcon } from '../features/search/CategoryIcon';
 import { ProductCard } from '../features/search/ProductCard';
 import { RiskResult } from '../features/fraud-protection/RiskResult';
-import { useRanked } from '../features/recommendations/useRanked';
+import { newerThanPinned, useDisplayed, useRanked } from '../features/recommendations/useRanked';
+import { ExtendSearchButton, ScopeSwitch } from '../features/search/ExtendSearch';
 import { MicButton, RepeatButton, VoiceStatus } from '../features/voice/VoiceControls';
-import { PROFILES, usePreferences } from '../store/preferences';
+import { usePreferences } from '../store/preferences';
 import { useSearch, type StoreProgress } from '../store/search';
 import { StoreProgressList } from '../features/search/StoreProgressList';
+import { SourceSwitch } from '../features/search/SourceSwitch';
+import { AutoVerifyStatus } from '../features/verification/AutoVerifyStatus';
 import { announce } from '../features/voice/speech';
-
-export const EXAMPLES = [
-  'Necesito una lavadora económica',
-  'Busco un celular con letras grandes',
-  'Quiero un refrigerador fácil de usar',
-  'Necesito alimentos para mi perro',
-  'Busco una silla de ruedas',
-  'Quiero comprar un televisor por menos de 250 mil pesos',
-];
-
-function ProfilePicker() {
-  const { profileChosen, applyProfile, set } = usePreferences();
-  if (profileChosen) return null;
-  return (
-    <section aria-labelledby="perfil-titulo" className="card p-5 sm:p-6">
-      <h2 id="perfil-titulo" className="text-xl font-bold text-petrol">
-        ¿Cómo prefieres utilizar PAUSA?
-      </h2>
-      <p className="text-slate-700">Elige una o varias opciones. Puedes cambiarlas cuando quieras.</p>
-      <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {PROFILES.map((p) => (
-          <li key={p.id}>
-            <button type="button" className="chip h-full w-full flex-col items-start !rounded-2xl !py-3" onClick={() => applyProfile(p.id)}>
-              <span className="font-bold">{p.title}</span>
-              <span className="text-sm font-normal text-slate-600">{p.description}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Link to="/accesibilidad" className="btn-ghost">
-          <Settings2 aria-hidden className="h-5 w-5" /> Ajustar en detalle
-        </Link>
-        <button type="button" className="btn-ghost" onClick={() => set({ profileChosen: true })}>
-          Así está bien
-        </button>
-      </div>
-    </section>
-  );
-}
 
 function Conversation() {
   const { messages, quickReplies, send } = useAssistant();
@@ -63,14 +25,14 @@ function Conversation() {
   }, [messages.length]);
   if (!messages.length) return null;
   return (
-    <section aria-label="Conversación con PAUSA" className="card p-4 sm:p-6">
+    <section aria-label={`Conversación con ${BRAND.name}`} className="card p-4 sm:p-6">
       <div role="log" aria-live="off" className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
         {messages.map((m) => (
           <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} gap-2`}>
             {m.role === 'pausa' && <LogoMark className="mt-1 h-8 w-8 shrink-0" />}
             <div className={`max-w-[85%] rounded-3xl px-4 py-3 ${m.role === 'user' ? 'bg-petrol text-white' : 'bg-cloud text-ink'}`}>
               <p>
-                <span className="sr-only">{m.role === 'user' ? 'Tú dijiste: ' : 'PAUSA: '}</span>
+                <span className="sr-only">{m.role === 'user' ? 'Tú dijiste: ' : `${BRAND.name}: `}</span>
                 {m.text}
               </p>
               {m.risk && (
@@ -107,7 +69,7 @@ function progressSummary(progress: StoreProgress[], found: number): string {
 }
 
 function SearchStatusBox() {
-  const { status, statusMessage, error, cancel, run, criteria, warnings, incomplete, cached, fetchedAt, progress, products, mode } = useSearch();
+  const { status, statusMessage, error, cancel, run, criteria, warnings, incomplete, cached, fetchedAt, progress, products, mode, timings } = useSearch();
   const firstFound = useRef(false);
   // Aviso hablado (solo si la persona activó la lectura en voz alta): primeros resultados.
   useEffect(() => {
@@ -133,7 +95,10 @@ function SearchStatusBox() {
             <Square aria-hidden className="h-4 w-4" /> Detener búsqueda
           </button>
         </div>
-        {products.length > 0 && <p className="mt-2 text-slate-700">Puedes revisar las opciones que ya llegaron. El orden puede cambiar cuando terminen las demás tiendas.</p>}
+        {products.length > 0 && <p className="mt-2 text-slate-700">Puedes revisar las opciones que ya llegaron. Son preliminares: todavía estoy consultando otras tiendas.</p>}
+        <div className="mt-2">
+          <AutoVerifyStatus />
+        </div>
         <StoreProgressList />
       </div>
     );
@@ -152,6 +117,8 @@ function SearchStatusBox() {
   if (status === 'done')
     return (
       <div className="space-y-2">
+        <AutoVerifyStatus />
+        <ExtendSearchButton />
         {incomplete && <p className="rounded-2xl bg-warn/10 p-3 text-warn-ink">Algunas tiendas no pudieron revisarse. La búsqueda puede estar incompleta.</p>}
         {warnings
           .filter((w) => w.code !== 'demo_mode' && w.code !== 'incomplete')
@@ -169,8 +136,9 @@ function SearchStatusBox() {
         )}
         {fetchedAt && (
           <p className="text-sm text-slate-600">
-            Resultados consultados el {new Date(fetchedAt).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}
+            Resultados consultados el {new Date(fetchedAt).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }).replace(/\.$/, '')}
             {cached ? ' (guardados hace poco: no se volvió a consultar a las tiendas)' : ''}. Precios y disponibilidad pueden cambiar.
+            {timings && timings.firstProductMs !== null && ` Primer resultado en ${Math.round(timings.firstProductMs / 1000)} s; búsqueda completa en ${Math.round(timings.totalMs / 1000)} s.`}
           </p>
         )}
       </div>
@@ -180,20 +148,28 @@ function SearchStatusBox() {
 
 function AssistedResults() {
   const ranked = useRanked();
-  const { status, visibleCount, showMore, criteria, setBudget } = useSearch();
+  const displayed = useDisplayed();
+  const { status, visibleCount, showMore, criteria, setBudget, pinnedIds, setPinned, progress } = useSearch();
+  const newer = newerThanPinned(ranked, pinnedIds, pinnedIds?.length ?? 0);
+  const pendingStores = status === 'loading' ? progress.filter((p) => p.state === 'pending').map((p) => p.merchantName) : [];
   const [editingBudget, setEditingBudget] = useState(false);
   const [budgetInput, setBudgetInput] = useState('');
   if (status !== 'done' && !(status === 'loading' && ranked.length)) return null;
   if (!ranked.length) return null;
-  const visible = ranked.slice(0, visibleCount);
+  const visible = displayed.slice(0, visibleCount);
 
   return (
     <section aria-labelledby="resultados-titulo" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="resultados-titulo" className="text-2xl font-bold text-petrol">
-            Alternativas recomendadas
+            Alternativas recomendadas{pendingStores.length ? ' (preliminares)' : ''}
           </h2>
+          {pendingStores.length > 0 && (
+            <p className="font-semibold text-petrol">
+              Todavía estoy consultando {pendingStores.join(', ')}. Las tarjetas indican qué precio ya se confirmó en la ficha.
+            </p>
+          )}
           <p className="text-slate-700">
             {criteria?.budgetMax ? `Presupuesto: hasta ${formatCLP(criteria.budgetMax)}. ` : 'Sin presupuesto máximo. '}
             <button type="button" className="font-semibold text-teal-dark underline" onClick={() => setEditingBudget((v) => !v)} aria-expanded={editingBudget}>
@@ -225,6 +201,16 @@ function AssistedResults() {
           <Telescope aria-hidden className="h-5 w-5" /> Ver todos ({ranked.length}) con filtros
         </Link>
       </div>
+      {newer.length > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-teal-dark/40 bg-teal-light/15 p-4">
+          <p className="flex-1 font-semibold text-petrol">
+            {newer.length === 1 ? 'Llegó una alternativa nueva que podría' : `Llegaron ${newer.length} alternativas nuevas que podrían`} convenirte más (de {[...new Set(newer.map((r) => r.product.merchant.name))].join(', ')}). Tu lista no cambió.
+          </p>
+          <button type="button" className="btn-secondary" onClick={() => setPinned(ranked.filter((r) => !r.excludedReason).slice(0, pinnedIds?.length ?? visibleCount).map((r) => r.product.id))}>
+            Ver alternativas actualizadas
+          </button>
+        </div>
+      )}
       <ol className="grid list-none gap-5 md:grid-cols-2 lg:grid-cols-3">
         {visible.map((r, i) => (
           <li key={r.product.id}>
@@ -258,13 +244,14 @@ export function HomePage() {
 
   return (
     <div className="space-y-8">
-      <section aria-labelledby="hero-titulo" className={`${started ? '' : 'py-4 sm:py-10'} space-y-6 text-center`}>
+      <section aria-labelledby="hero-titulo" className={`${started ? '' : 'pt-6 sm:pt-16'} space-y-5 text-center`}>
         {!started && (
           <>
-            <h1 id="hero-titulo" className="text-4xl font-extrabold tracking-tight text-petrol sm:text-5xl">
+            <p className="inline-flex items-center gap-2 rounded-full bg-teal-light/25 px-3 py-1 text-sm font-semibold text-petrol">Modo asistido · una pregunta a la vez</p>
+            <h1 id="hero-titulo" className="text-4xl font-extrabold tracking-tight text-petrol sm:text-6xl">
               ¿Qué necesitas comprar hoy?
             </h1>
-            <p className="mx-auto max-w-2xl text-xl text-slate-700">Buscaremos por ti en diferentes tiendas y te ayudaremos a elegir.</p>
+            <p className="mx-auto max-w-2xl text-lg text-slate-700 sm:text-xl">Cuéntame con tus palabras. Busco en varias tiendas, reviso los precios en la ficha de cada una y te muestro hasta tres opciones, explicadas con calma.</p>
           </>
         )}
         {started && (
@@ -293,7 +280,7 @@ export function HomePage() {
             autoComplete="off"
             onChange={(e) => setText(e.target.value)}
           />
-          {prefs.voiceSearch && <MicButton onResult={submit} label="Buscar por voz" />}
+          {prefs.voiceSearch && <MicButton onResult={submit} label="Buscar hablando (micrófono)" />}
           <button type="submit" className="btn-primary !rounded-full !px-5 sm:!px-7" aria-label="Buscar">
             <Search aria-hidden className="h-6 w-6" />
             <span className="hidden sm:inline">Buscar</span>
@@ -302,63 +289,11 @@ export function HomePage() {
         <div className="mx-auto max-w-3xl text-left">
           <VoiceStatus showTranscript={prefs.transcripts} />
         </div>
-        {!started && prefs.voiceSearch && (
-          <p className="text-sm text-slate-600">
-            El micrófono se activa solo cuando lo presionas. El reconocimiento de voz usa servicios del navegador y puede necesitar internet. Funciona mejor en Google Chrome.
-          </p>
-        )}
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <SourceSwitch />
+          <ScopeSwitch />
+        </div>
       </section>
-
-      {!started && (
-        <>
-          <section aria-labelledby="ejemplos-titulo">
-            <h2 id="ejemplos-titulo" className="text-center text-lg font-bold text-petrol">
-              Puedes pedir, por ejemplo:
-            </h2>
-            <ul className="mt-3 flex flex-wrap justify-center gap-2">
-              {(prefs.fewerOptions ? EXAMPLES.slice(0, 3) : EXAMPLES).map((ex) => (
-                <li key={ex}>
-                  <button type="button" className="chip" onClick={() => submit(ex)}>
-                    “{ex}”
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section aria-labelledby="categorias-titulo">
-            <h2 id="categorias-titulo" className="text-xl font-bold text-petrol">
-              Categorías
-            </h2>
-            <p className="text-slate-700">Accesos rápidos. También puedes buscar cualquier otro producto.</p>
-            <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {CATEGORIES.filter((c) => c.sampleQuery).map((c) => (
-                <li key={c.id}>
-                  <button type="button" className="card tap flex w-full items-center gap-3 p-4 text-left font-semibold text-petrol hover:border-teal-dark" onClick={() => submit(c.sampleQuery)}>
-                    <CategoryIcon id={c.id} />
-                    {c.label}
-                  </button>
-                </li>
-              ))}
-              <li>
-                <button type="button" className="card tap flex w-full items-center gap-3 p-4 text-left font-semibold text-petrol hover:border-teal-dark" onClick={() => document.getElementById('pausa-search')?.focus()}>
-                  <CategoryIcon id="otros" />
-                  Otros productos
-                </button>
-              </li>
-            </ul>
-          </section>
-
-          <ProfilePicker />
-          {prefs.profileChosen && (
-            <p className="text-center">
-              <Link to="/accesibilidad" className="btn-ghost">
-                <Settings2 aria-hidden className="h-5 w-5" /> Preferencias de accesibilidad
-              </Link>
-            </p>
-          )}
-        </>
-      )}
 
       <Conversation />
       <SearchStatusBox />

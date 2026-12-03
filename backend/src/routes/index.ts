@@ -8,6 +8,7 @@ import type { DemoProvider } from '../services/demo/demoProvider';
 import { SearchError } from '../services/search/providers';
 import type { SearchService } from '../services/search/searchService';
 import type { PriceCheckService } from '../services/verify/priceCheckService';
+import type { StoreStats } from '../services/search/storeStats';
 
 export interface RouteDeps {
   config: AppConfig;
@@ -17,6 +18,7 @@ export interface RouteDeps {
   guides: GuideRegistry;
   demo: DemoProvider;
   firecrawlConfigured: boolean;
+  stats?: StoreStats;
 }
 
 /** Cancela el trabajo pendiente (y los créditos) si el navegador abandona la búsqueda. */
@@ -53,10 +55,18 @@ export function createRouter(deps: RouteDeps): Router {
         scrapeLimit: deps.config.scrapeLimit,
         scrapeConcurrency: deps.config.scrapeConcurrency,
         cacheTtlSeconds: deps.config.cacheTtlSeconds,
+        autoVerifyTop: deps.priceCheck ? deps.config.autoVerifyTop : 0,
+        quickDeadlineMs: deps.config.searchDeadlineMs,
+        extendedDeadlineMs: deps.config.searchExtendedDeadlineMs,
       },
       time: new Date().toISOString(),
     };
     res.json(body);
+  });
+
+  /** Rendimiento observado de cada comercio (temporal, sin datos de personas): para diagnóstico. */
+  r.get('/stores/performance', (_req, res) => {
+    res.json({ stores: deps.stats?.snapshot() ?? [], note: 'Datos en memoria de la última hora; se borran al reiniciar el servidor.' });
   });
 
   r.post('/products/search', searchLimiter, validateBody(SearchRequestSchema), async (req, res, next) => {

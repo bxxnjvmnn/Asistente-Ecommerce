@@ -2,6 +2,7 @@ import type { RiskAnalysis } from '@pausa/shared';
 import { Lock, Search } from 'lucide-react';
 import { useId, useState } from 'react';
 import { analyzeMessage } from '../../services/api';
+import { announce } from '../voice/speech';
 import { useAnnouncer } from '../../store/announcer';
 import { usePreferences } from '../../store/preferences';
 import { RiskResult } from './RiskResult';
@@ -37,6 +38,7 @@ export function MessageAnalyzer({ compact = false, initialText = '' }: { compact
       const r = await analyzeMessage({ text: text.trim() || undefined, url: url.trim() || undefined });
       setResult(r);
       say(`${r.levelLabel}. ${r.summary}`);
+      announce(`${r.levelLabel}. ${r.summary} ${r.recommendation}`);
       if (visualAlerts && r.level !== 'none_detected') raise(`${r.levelLabel}: ${r.summary}`, r.level === 'caution' ? 'warning' : 'danger');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No pudimos analizar el mensaje.');
