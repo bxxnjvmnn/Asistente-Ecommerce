@@ -1,4 +1,4 @@
-import { formatCLP, formatDateTime, type GuideStep } from '@pausa/shared';
+import { BRAND, formatCLP, formatDateTime, type GuideStep } from '@pausa/shared';
 import { ArrowLeft, Check, ExternalLink, HelpCircle, MessageCircle, RotateCcw, Send, ShieldAlert, Volume2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LogoMark } from '../../components/Logo';
@@ -111,11 +111,11 @@ export function GuidePanel({ inPip = false }: { inPip?: boolean }) {
   const situation = SITUATIONS.find((s) => s.id === g.situationId) ?? null;
 
   return (
-    <section aria-label="Guía de compra de PAUSA" className={`flex flex-col gap-3 ${inPip ? 'min-h-screen bg-cloud p-3' : ''}`}>
+    <section aria-label={`Guía de compra de ${BRAND.name}`} className={`flex flex-col gap-3 ${inPip ? 'min-h-screen bg-cloud p-3' : ''}`}>
       <header className="flex items-start gap-2">
         <LogoMark className="h-9 w-9 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-bold text-teal-dark">PAUSA Guía · {g.guide.retailerName}</p>
+          <p className="text-sm font-bold text-teal-dark">{BRAND.guideName} · {g.guide.retailerName}</p>
           <p className="truncate font-semibold text-ink" title={p.title}>
             {p.title}
           </p>
@@ -150,8 +150,8 @@ export function GuidePanel({ inPip = false }: { inPip?: boolean }) {
         <div className="flex items-start gap-2 rounded-2xl bg-petrol p-2 text-sm text-white">
           <Volume2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
           <p className="flex-1">
-            <span className="sr-only">PAUSA está diciendo: </span>
-            {prefs.transcripts && caption ? caption : 'PAUSA está leyendo en voz alta.'}
+            <span className="sr-only">{BRAND.name} está diciendo: </span>
+            {prefs.transcripts && caption ? caption : `${BRAND.name} está leyendo en voz alta.`}
           </p>
           <button type="button" className="tap rounded-xl bg-white/15 px-2 font-semibold hover:bg-white/25" onClick={stopSpeaking}>
             Detener voz

@@ -1,3 +1,4 @@
+import { BRAND } from '@pausa/shared';
 import { Accessibility, LayoutGrid, Menu, MessagesSquare, Scale, ShieldCheck, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
@@ -17,7 +18,7 @@ import { useSearch } from '../store/search';
 
 /** Dos modalidades de la misma plataforma. */
 const MODES = [
-  { to: '/', label: 'Modo asistido', hint: 'PAUSA te guía', icon: MessagesSquare, end: true },
+  { to: '/', label: 'Modo asistido', hint: `${BRAND.name} te guía`, icon: MessagesSquare, end: true },
   { to: '/explorar', label: 'Modo exploración', hint: 'Catálogo y filtros', icon: LayoutGrid, end: false },
 ];
 
@@ -154,7 +155,7 @@ export function MainLayout() {
       </header>
       {offline && (
         <p role="alert" className="bg-danger px-4 py-2 text-center font-semibold text-white">
-          No pudimos conectar con el servidor de PAUSA. Revisa que esté encendido (npm run dev).
+          No pudimos conectar con el servidor de {BRAND.name}. Revisa que esté encendido (npm run dev).
         </p>
       )}
       <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 outline-none sm:py-10">
@@ -164,11 +165,11 @@ export function MainLayout() {
         <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm text-slate-700 md:grid-cols-3">
           <div className="space-y-2">
             <Logo />
-            <p className="font-semibold text-petrol">Compra sin miedo. Compra sin barreras.</p>
+            <p className="font-semibold text-petrol">{BRAND.motto}</p>
           </div>
           <div className="space-y-1">
             <p className="font-semibold text-petrol">Cómo funciona</p>
-            <p>PAUSA no vende productos: busca en tiendas, compara y te acompaña. La compra se hace en la tienda original. Los precios y el stock pueden cambiar: confírmalos siempre en la tienda.</p>
+            <p>{BRAND.name} no vende productos: busca en tiendas, compara y te acompaña. La compra se hace en la tienda original. Los precios y el stock pueden cambiar: confírmalos siempre en la tienda.</p>
           </div>
           <div className="space-y-1">
             <p className="font-semibold text-petrol">Tus datos</p>

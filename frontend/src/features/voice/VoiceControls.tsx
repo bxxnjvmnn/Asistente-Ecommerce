@@ -1,3 +1,4 @@
+import { BRAND } from '@pausa/shared';
 import { Keyboard, Mic, MicOff, Square, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -113,7 +114,7 @@ export function VoiceStatus({ showTranscript = true }: { showTranscript?: boolea
         <div className="flex items-start gap-3 rounded-2xl bg-petrol px-4 py-3 text-white">
           <Volume2 aria-hidden className="mt-1 h-5 w-5 shrink-0" />
           <p>
-            <span className="sr-only">PAUSA está diciendo: </span>
+            <span className="sr-only">{BRAND.name} está diciendo: </span>
             {caption}
           </p>
           <button type="button" className="tap ml-auto rounded-xl bg-white/15 px-3 font-semibold hover:bg-white/25" onClick={stopSpeaking}>

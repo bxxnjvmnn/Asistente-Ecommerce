@@ -3,6 +3,7 @@ export * from './schemas/api';
 export * from './schemas/guide';
 export * from './schemas/protect';
 export * from './schemas/priceCheck';
+export * from './brand';
 export * from './text';
 export * from './format';
 export * from './merchants';

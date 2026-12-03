@@ -1,4 +1,4 @@
-import { CATEGORIES, formatCLP } from '@pausa/shared';
+import { BRAND, CATEGORIES, formatCLP } from '@pausa/shared';
 import { ArrowRight, BadgeCheck, Loader2, LockKeyhole, Search, Settings2, Square, Store, Telescope } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -31,7 +31,7 @@ function ProfilePicker() {
   return (
     <section aria-labelledby="perfil-titulo" className="card p-5 sm:p-6">
       <h2 id="perfil-titulo" className="text-xl font-bold text-petrol">
-        ¿Cómo prefieres utilizar PAUSA?
+        ¿Cómo prefieres utilizar {BRAND.name}?
       </h2>
       <p className="text-slate-700">Elige una o varias opciones. Puedes cambiarlas cuando quieras.</p>
       <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -65,14 +65,14 @@ function Conversation() {
   }, [messages.length]);
   if (!messages.length) return null;
   return (
-    <section aria-label="Conversación con PAUSA" className="card p-4 sm:p-6">
+    <section aria-label={`Conversación con ${BRAND.name}`} className="card p-4 sm:p-6">
       <div role="log" aria-live="off" className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
         {messages.map((m) => (
           <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} gap-2`}>
             {m.role === 'pausa' && <LogoMark className="mt-1 h-8 w-8 shrink-0" />}
             <div className={`max-w-[85%] rounded-3xl px-4 py-3 ${m.role === 'user' ? 'bg-petrol text-white' : 'bg-cloud text-ink'}`}>
               <p>
-                <span className="sr-only">{m.role === 'user' ? 'Tú dijiste: ' : 'PAUSA: '}</span>
+                <span className="sr-only">{m.role === 'user' ? 'Tú dijiste: ' : `${BRAND.name}: `}</span>
                 {m.text}
               </p>
               {m.risk && (
@@ -316,7 +316,7 @@ export function HomePage() {
       </section>
 
       {!started && (
-        <ul aria-label="Cómo te ayuda PAUSA" className="mx-auto grid max-w-5xl gap-3 sm:grid-cols-3">
+        <ul aria-label={`Cómo te ayuda ${BRAND.name}`} className="mx-auto grid max-w-5xl gap-3 sm:grid-cols-3">
           {[
             { icon: Store, title: 'Varias tiendas, una conversación', text: 'Comparo comercios chilenos y te digo qué dato falta.' },
             { icon: BadgeCheck, title: 'Precios revisados en la ficha', text: 'Antes de recomendar, confirmo precio y stock cuando la tienda lo publica.' },
