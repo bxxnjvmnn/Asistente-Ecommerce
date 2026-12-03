@@ -1,5 +1,5 @@
 import { formatCLP, formatDateTime, type GuideStep } from '@pausa/shared';
-import { ArrowLeft, Check, ExternalLink, HelpCircle, MessageCircle, RotateCcw, Send, ShieldAlert, X } from 'lucide-react';
+import { ArrowLeft, Check, ExternalLink, HelpCircle, MessageCircle, RotateCcw, Send, ShieldAlert, Volume2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LogoMark } from '../../components/Logo';
 import { useGuide } from '../../store/guide';
@@ -9,7 +9,7 @@ import { MicroLesson } from '../education/MicroLesson';
 import type { LESSONS } from '../education/lessons';
 import { MessageAnalyzer } from '../fraud-protection/MessageAnalyzer';
 import { MicButton } from '../voice/VoiceControls';
-import { announce, speak, useVoice } from '../voice/speech';
+import { announce, isSynthesisSupported, speak, stopSpeaking, useVoice } from '../voice/speech';
 import { closePipWindow } from './pip';
 import { SITUATIONS } from './situations';
 
@@ -50,6 +50,8 @@ export function GuidePanel({ inPip = false }: { inPip?: boolean }) {
   const g = useGuide();
   const prefs = usePreferences();
   const micBlocked = useVoice((s) => s.micBlocked);
+  const speaking = useVoice((s) => s.speaking);
+  const caption = useVoice((s) => s.caption);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [question, setQuestion] = useState('');
@@ -141,6 +143,19 @@ export function GuidePanel({ inPip = false }: { inPip?: boolean }) {
           <div role="progressbar" aria-label="Progreso de la compra" aria-valuemin={1} aria-valuemax={total} aria-valuenow={g.stepIndex + 1} className="mt-1 h-3 w-full overflow-hidden rounded-full bg-slate-200">
             <div className="h-full rounded-full bg-teal-dark" style={{ width: `${((g.stepIndex + 1) / total) * 100}%` }} />
           </div>
+        </div>
+      )}
+
+      {(speaking || (caption && isSynthesisSupported())) && (
+        <div className="flex items-start gap-2 rounded-2xl bg-petrol p-2 text-sm text-white">
+          <Volume2 aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="flex-1">
+            <span className="sr-only">PAUSA está diciendo: </span>
+            {prefs.transcripts && caption ? caption : 'PAUSA está leyendo en voz alta.'}
+          </p>
+          <button type="button" className="tap rounded-xl bg-white/15 px-2 font-semibold hover:bg-white/25" onClick={stopSpeaking}>
+            Detener voz
+          </button>
         </div>
       )}
 

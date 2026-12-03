@@ -2,7 +2,7 @@
   "name": "pausa-ai",
   "version": "0.1.0",
   "private": true,
-  "description": "PAUSA AI — Asistente universal de compras accesibles. Todas las tiendas. Una sola conversación.",
+  "description": "PAUSA AI \u2014 Asistente universal de compras accesibles. Todas las tiendas. Una sola conversaci\u00f3n.",
   "workspaces": [
     "shared",
     "backend",
@@ -14,7 +14,8 @@
     "test": "npm run test -w shared && npm run test -w backend && npm run test -w frontend",
     "typecheck": "npm run typecheck -w shared && npm run typecheck -w backend && npm run typecheck -w frontend",
     "check:secrets": "node scripts/check-secrets.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check:pip": "tsx scripts/check-pip-chrome.mts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
